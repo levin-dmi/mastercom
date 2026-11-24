@@ -1,44 +1,36 @@
-# .gitignore
-### Python template
-# Byte-compiled / optimized / DLL files
+# --- ОС и IDE (Системный мусор) ---
+.DS_Store
+.DS_Store?
+Thumbs.db
+.idea/
+.vscode/
+
+# --- Python ---
+# Игнорируем pycache в любой вложенности
 __pycache__/
 *.py[cod]
 *$py.class
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-.hypothesis/
-.pytest_cache/
-# Translations
-*.mo
-*.pot
-# Django stuff:
-*.log
-db.sqlite3
-# Sphinx documentation
-docs/_build/
-# IPython
-profile_default/
-ipython_config.py
-# Environments
+
+# Виртуальное окружение
 venv/
-# Media and Static directories
-/media/
-!/media/.gitkeep
-/static/
-!/static/.gitkeep
-# Secrets
-secrets.json
-# Develop
-.idea/
-develop/
+.venv/
+
+# Тесты и качество кода
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Безопасность (ОБЯЗАТЕЛЬНО) ---
+.env
+
+# --- Excel временные файлы ---
+~$*.xls*
+
+# --- Пользовательские данные и логи ---
+/old/
+*.log
+*.sqlite3
+
+# Данные приложения (Бизнес-данные)
+/data/
