@@ -34,3 +34,6 @@ htmlcov/
 
 # Данные приложения (Бизнес-данные)
 /data/
+
+/infra/deploy.env
+/infra/app.env

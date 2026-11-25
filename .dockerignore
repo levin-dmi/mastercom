@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+!infra/
+!infra/Caddyfile
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/.DS_Store

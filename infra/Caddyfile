@@ -1,0 +1,16 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+:8000 {
+	handle_path /static/* {
+		root * /opt/app/staticfiles
+		file_server
+	}
+	handle {
+		reverse_proxy app:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

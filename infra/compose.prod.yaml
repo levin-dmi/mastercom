@@ -1,0 +1,51 @@
+name: mastercom-prod
+services:
+  db:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?}
+      APP_DB_USER: mastercom_app
+      APP_DB_PASSWORD: ${DB_PASSWORD:?}
+      APP_DB_NAME: mastercom
+      APP_DB_CREATE: "true"
+      APP_DB_CREATEDB: "false"
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ../../init-role.sh:/docker-entrypoint-initdb.d/10-init-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mastercom"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    image: ${APP_IMAGE:?}
+    restart: unless-stopped
+    env_file: ../../app.env
+    environment:
+      DJANGO_SETTINGS_MODULE: mastercom.prod_settings
+      PUBLIC_HOST: ${PUBLIC_HOST:?}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: mastercom
+      DB_USER: mastercom_app
+      DB_BOOTSTRAP_PASSWORD: ""
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client, os; c=http.client.HTTPConnection('localhost',8000,timeout=3); c.request('GET','/accounts/login/',headers={'Host':os.environ['PUBLIC_HOST'],'X-Forwarded-Proto':'https'}); assert c.getresponse().status == 200"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  web:
+    image: ${APP_IMAGE:?}
+    restart: unless-stopped
+    command: ["caddy", "run", "--adapter", "caddyfile", "--config", "/etc/caddy/mastercom"]
+    networks:
+      default:
+      proxy:
+        aliases: [mastercom-web]
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?}
+volumes:
+  db_data:
