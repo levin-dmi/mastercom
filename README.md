@@ -1,4 +1,16 @@
-## Установка/обновление проекта на хостинге timeweb
+## Локальное окружение
+
+Из корня проекта выполните `uv sync --locked`. Версия Python задана в
+`.python-version`, версии зависимостей зафиксированы в `uv.lock`.
+
+- Версия Django: `uv run django-admin --version`.
+- Проверки расчётов: `uv run pytest`.
+- Поиск статики с тестовыми настройками: `uv run python src/manage.py findstatic favicon/favicon.ico --settings=mastercom.test_settings --skip-checks`.
+
+Шаг 3 плана включает настройку PostgreSQL и запуск через `uv run python src/manage.py runserver`.
+[План перехода](TODO.md)
+
+## Прежняя установка на Timeweb
 - Сделать всех пользователей кроме администратора неактивными
 - Убедиться что есть резервная копия
 - Заменить файлы на хостинге новыми

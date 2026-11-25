@@ -57,12 +57,14 @@
 
 ## 2. Подготовить структуру и воспроизводимое окружение
 
-- [ ] Переместить `manage.py`, `mastercom/`, `incoming/` и `assets/` в `src/`. Шаблоны, команды и миграции остаются в Django-приложении. Сохранить пути импорта `mastercom` и `incoming`, метку приложения и имена исторических миграций. Актуализировать пути к статике и команды запуска.
-- [ ] Размещать Dockerfile, Compose-файлы и эксплуатационные скрипты в `infra/`. В корне вести `pyproject.toml`, `uv.lock` и `.python-version`. Тесты выделить в `tests/`, зеркально модулям внутри `src/`.
-- [ ] Закрепить Python 3.14.x и актуальный патч Django в диапазоне `>=5.2.8,<5.3`. Поддержка Python 3.14 появилась в 5.2.8. Зафиксировать точные версии для локальной среды и сборки образа. Учесть используемый `django-filter`, драйвер PostgreSQL и инструменты из AGENTS.md. [Примечания к выпуску Django](https://docs.djangoproject.com/en/5.2/releases/5.2.8/)
-- [ ] Настроить pytest-django для `src/` и `tests/`. Перенести проверку из `incoming/tests/calculations.py` в `tests/incoming/services/test_calculations.py`. Сейчас файл не обнаруживается автоматически и вызывает отсутствующую функцию `calc_paid_from_acts`. Проверять используемый сервис `ContractAnalyticService.calc_paid` на значениях Decimal, сохранив ожидания 130, 80 и 0.
+- [x] Переместить `manage.py`, `mastercom/`, `incoming/` и `assets/` в `src/`. Шаблоны, команды и миграции остаются в Django-приложении. Сохранить пути импорта `mastercom` и `incoming`, метку приложения и имена исторических миграций. Актуализировать пути к статике и команды запуска.
+- [x] Размещать Dockerfile, Compose-файлы и эксплуатационные скрипты в `infra/`. В корне вести `pyproject.toml`, `uv.lock` и `.python-version`. Тесты выделить в `tests/`, зеркально модулям внутри `src/`.
+- [x] Закрепить Python 3.14.x и актуальный патч Django в диапазоне `>=5.2.8,<5.3`. Поддержка Python 3.14 появилась в 5.2.8. Зафиксировать точные версии для локальной среды и сборки образа. Учесть используемый `django-filter`, драйвер PostgreSQL и инструменты из AGENTS.md. [Примечания к выпуску Django](https://docs.djangoproject.com/en/5.2/releases/5.2.8/)
+- [x] Настроить pytest-django для `src/` и `tests/`. Перенести проверку из `incoming/tests/calculations.py` в `tests/incoming/services/test_calculations.py`. Сейчас файл не обнаруживается автоматически и вызывает отсутствующую функцию `calc_paid_from_acts`. Проверять используемый сервис `ContractAnalyticService.calc_paid` на значениях Decimal, сохранив ожидания 130, 80 и 0.
 
 **Приёмка.** На macOS arm64 команда `uv sync --locked` воспроизводит окружение. `uv run pytest --collect-only` обнаруживает проверку расчётов из нового каталога.
+
+Проверено на macOS arm64 с Python 3.14.3 и Django 5.2.19. `uv sync --locked` прошёл в новом окружении, pytest нашёл и выполнил все три случая расчёта. Статика обнаруживается под `src/assets`. Тестовые настройки используют SQLite в памяти.
 
 ## 3. Запустить разработку с PostgreSQL на локальном Docker
 

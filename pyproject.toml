@@ -1,0 +1,39 @@
+[project]
+name = "mastercom"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "django>=5.2.8,<5.3",
+    "django-filter>=26.2",
+    "psycopg[binary]>=3.3.9",
+]
+
+[tool.pytest.ini_options]
+django_find_project = false
+testpaths = ["tests"]
+pythonpath = ["src"]
+DJANGO_SETTINGS_MODULE = "mastercom.test_settings"
+markers = ["core_business: базовое поведение предметной области"]
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+# Архив миграций проверяется при их применении Django.
+exclude = ["src/incoming/migrations"]
+extraPaths = ["src"]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "pytest>=9",
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+# Исторические миграции сохраняем без изменений.
+extend-exclude = ["src/incoming/migrations"]
+
+[tool.ruff.lint.per-file-ignores]
+# Django и django-filter используют эти декларации на уровне классов.
+"src/incoming/{models.py,views.py,utils/filters.py,utils/mixins.py}" = ["RUF012"]

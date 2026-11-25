@@ -6,12 +6,12 @@ register = template.Library()
 @register.filter
 def currency(value):
     if value is None:
-        return '???'
+        return "???"
     if type(value) == str:
         return value
     if round(float(value), 2) == 0:
-        return '0'
-    return f"{float(value):_.2f}".replace("_", " ").replace('.', ',')
+        return "0"
+    return f"{float(value):_.2f}".replace("_", " ").replace(".", ",")
 
 
 @register.filter
