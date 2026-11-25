@@ -1,4 +1,12 @@
+"""Примеси представлений для проверки групп и журналирования изменений."""
+
+from contextlib import AbstractContextManager
+from typing import cast
+
 from django.contrib.auth.mixins import UserPassesTestMixin
+from django.db import transaction
+from django.forms import Form
+from django.http import HttpRequest, HttpResponseRedirect
 from django.views.generic.edit import CreateView, DeleteView, UpdateView, View
 
 from incoming.models import *
@@ -60,24 +68,37 @@ class LogUpdateMixin(UpdateView):
 
 
 class LogDeleteMixin(DeleteView):
-    """Добавление в DeleteView фиксации действий по удалению записей.
-    Во View должна быть указана переменная log_data со списком логгируемых полей"""
+    """Журналирует удаление записи с полями, указанными в log_data."""
 
     log_data = []
 
-    def delete(self, *args, **kwargs):
-        obj = self.get_object()
-        # old_data = {f"Старое значение - {obj._meta.get_field(k).verbose_name}":
-        #                 str(getattr(obj, k)) for k in self.log_data}
-        old_data = get_log_data_from_object(obj, self.log_data)
-        ChangeLog(
-            model=obj._meta.verbose_name_plural,
-            user=f"{self.request.user.first_name} {self.request.user.last_name}",
-            action_on_model=ChangeLog.LogAction.DELETE,
-            data=old_data,
-        ).save()
+    # Basedpyright ошибочно выводит Never для методов DeleteView без аннотаций.
+    def form_valid(self, form: Form) -> HttpResponseRedirect:  # pyright: ignore[reportIncompatibleMethodOverride]
+        """Удаляет запись после подтверждения формы."""
+        return self._delete_and_log()
 
-        return super().delete(*args, **kwargs)
+    def delete(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, request: HttpRequest, *args: object, **kwargs: object
+    ) -> HttpResponseRedirect:
+        """Обрабатывает прямой запрос DELETE."""
+        return self._delete_and_log()
+
+    def _delete_and_log(self) -> HttpResponseRedirect:
+        """Удаляет запись и сохраняет журнал в одной транзакции."""
+        with cast(AbstractContextManager[None], transaction.atomic()):
+            # Повторно загружаем запись под блокировкой на случай параллельного удаления.
+            obj = self.get_object(queryset=self.get_queryset().select_for_update())
+            self.object = obj
+            success_url = self.get_success_url()
+            change = ChangeLog(
+                model=obj._meta.verbose_name_plural,
+                user=f"{self.request.user.first_name} {self.request.user.last_name}",
+                action_on_model=ChangeLog.LogAction.DELETE,
+                data=get_log_data_from_object(obj, self.log_data),
+            )
+            obj.delete()
+            change.save()
+        return HttpResponseRedirect(success_url)
 
 
 # Django добавляет _meta к классам моделей при их создании.

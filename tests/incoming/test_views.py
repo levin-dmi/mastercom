@@ -1,0 +1,371 @@
+"""Проверки пользовательских сценариев договоров, актов и оплат."""
+
+import re
+from collections.abc import Mapping
+from datetime import date
+from decimal import Decimal
+from http.cookies import SimpleCookie
+from typing import Any, Protocol, cast
+from unittest.mock import patch
+
+import pytest
+from django.contrib.auth.models import Group, User
+from django.core.management import call_command
+from django.db.models import ProtectedError
+from django.test import Client
+from django.urls import reverse
+
+from incoming.models import (
+    Act,
+    ActStatus,
+    ChangeLog,
+    Contract,
+    ContractStatus,
+    Partner,
+    Payment,
+    PaymentStatus,
+    PrepaidCloseMethod,
+    Project,
+)
+
+pytestmark = pytest.mark.django_db
+SALE = Contract.ContractType.SALE
+BUY = Contract.ContractType.BUY
+DOCUMENT_DATE = date(2024, 1, 1)
+
+
+class _Response(Protocol):
+    """Атрибуты HTTP-ответа, дополненного Django для тестов."""
+
+    status_code: int
+    content: bytes
+    headers: Mapping[str, str]
+    context: Mapping[str, Any]
+
+
+class _Client(Protocol):
+    """Используемые методы тестового клиента и их фактический тип ответа."""
+
+    cookies: SimpleCookie
+
+    def get(self, path: str, data: Mapping[str, object] | None = None) -> _Response:
+        """Выполняет GET и возвращает ответ."""
+        ...
+
+    def post(
+        self,
+        path: str,
+        data: Mapping[str, object] | None = None,
+        *,
+        headers: Mapping[str, str] | None = None,
+    ) -> _Response:
+        """Выполняет POST и возвращает ответ."""
+        ...
+
+    def delete(self, path: str) -> _Response:
+        """Выполняет DELETE и возвращает ответ."""
+        ...
+
+    def force_login(self, user: User) -> None:
+        """Устанавливает сессию для заданного пользователя."""
+        ...
+
+
+@pytest.fixture
+def browser(client: Client) -> _Client:
+    """Уточняет тип ответа, который тестовый клиент дополняет во время запроса."""
+    return cast(_Client, client)
+
+
+@pytest.fixture
+def reference_data() -> None:
+    """Заполняет справочники так же, как при первом запуске приложения."""
+    call_command("init_reference_data")
+
+
+@pytest.fixture
+def control_documents(reference_data: None) -> dict[str, tuple[Contract, Act, Payment]]:
+    """Воспроизводит оба набора договоров из первого шага плана."""
+    project = Project.objects.create(key="P-01", name="Контрольный проект")
+    partner = Partner.objects.create(inn="1234567890", name="Контрольный контрагент")
+    cases = (
+        (SALE, 400, 100, 0, 10, (120, 80), (70, 55, 5)),
+        (BUY, 500, 120, 1, 5, (100, 200), (90, 80, 5)),
+    )
+    documents: dict[str, tuple[Contract, Act, Payment]] = {}
+    for kind, total, advance, method, retention, act_sums, payment_sums in cases:
+        contract = Contract.objects.create(
+            number=f"К-{kind}",
+            date=DOCUMENT_DATE,
+            project=project,
+            partner=partner,
+            contract_type=kind,
+            total_sum=Decimal(total),
+            material_sum=Decimal(total) / 4,
+            work_sum=Decimal(total) * 3 / 4,
+            prepaid=Decimal(advance),
+            prepaid_close_method=PrepaidCloseMethod.objects.get(key=method),
+            retention_percent=Decimal(retention),
+            status=ContractStatus.objects.get(key=0),
+        )
+        acts = [
+            Act.objects.create(
+                number=f"А-{index}",
+                contract=contract,
+                date=DOCUMENT_DATE,
+                total_sum=Decimal(amount),
+                material_sum=Decimal(amount) / 4,
+                work_sum=Decimal(amount) * 3 / 4,
+                status=ActStatus.objects.get(key=4),
+            )
+            for index, amount in enumerate(act_sums)
+        ]
+        payments = [
+            Payment.objects.create(
+                number=f"П-{index}",
+                contract=contract,
+                date=DOCUMENT_DATE,
+                total_sum=Decimal(amount),
+                prepaid_sum=Decimal(amount if index == 0 else 0),
+                retention_sum=Decimal(amount if index == 2 else 0),
+                status=PaymentStatus.objects.get(key=0),
+            )
+            for index, amount in enumerate(payment_sums)
+        ]
+        documents[kind] = (contract, acts[0], payments[0])
+    return documents
+
+
+def _user(*groups: str, password: str | None = None) -> User:
+    """Создаёт пользователя с указанными рабочими группами."""
+    user = User.objects.create_user("tester", password=password)
+    user.groups.set(Group.objects.filter(name__in=groups))
+    return user
+
+
+def test_login_and_logout_with_csrf(reference_data: None) -> None:
+    """Проверяет вход, кнопку выхода и обязательный POST с CSRF."""
+    password = "local-test-password"
+    user = _user("Доходы", password=password)
+    browser = cast(_Client, Client(enforce_csrf_checks=True))
+    login_url = reverse("login")
+    logout_url = reverse("logout")
+    browser.get(login_url)
+    response = browser.post(
+        login_url,
+        {"username": user.username, "password": password},
+        headers={"X-CSRFToken": browser.cookies["csrftoken"].value},
+    )
+    assert response.status_code == 302
+    page = browser.get(reverse("index"))
+    form = page.content.decode().partition(
+        f'<form method="post" action="{logout_url}">'
+    )[2]
+    token = re.search(
+        r'name="csrfmiddlewaretoken" value="([^"]+)"', form.partition("</form>")[0]
+    )
+    assert token is not None
+    assert browser.get(logout_url).status_code == 405
+    assert browser.post(logout_url).status_code == 403
+    assert browser.get(reverse("index")).status_code == 200
+
+    response = browser.post(logout_url, {"csrfmiddlewaretoken": token[1]})
+    assert response.status_code == 302
+    assert response.headers["Location"] == login_url
+    assert browser.get(reverse("index")).status_code == 302
+
+
+@pytest.mark.parametrize(
+    ("groups", "sale_status", "buy_status"),
+    [
+        (("Доходы",), 200, 403),
+        (("Подрядчики",), 403, 200),
+        (("Доходы", "Подрядчики"), 200, 200),
+        ((), 403, 403),
+    ],
+)
+def test_document_permissions(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+    groups: tuple[str, ...],
+    sale_status: int,
+    buy_status: int,
+) -> None:
+    """Сверяет доступ к карточкам и формам с контрольной матрицей."""
+    browser.force_login(_user(*groups))
+    for kind, suffix, expected in (
+        (SALE, "", sale_status),
+        (BUY, "_contractor", buy_status),
+    ):
+        for route, obj in zip(
+            ("contract", "act", "payment"), control_documents[kind], strict=True
+        ):
+            for action in ("view", "add", "update", "delete"):
+                kwargs = {} if action == "add" else {"pk": obj.pk}
+                url = reverse(f"{route}{suffix}_{action}", kwargs=kwargs)
+                status = (
+                    200 if (kind, route, action) == (BUY, "act", "view") else expected
+                )
+                assert browser.get(url).status_code == status, url
+
+
+def test_contract_and_summary_totals(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+) -> None:
+    """Сверяет восемь контрольных сумм в карточках и их отражение в сводках."""
+    browser.force_login(_user("Доходы", "Подрядчики"))
+    for kind, view, summary, key, expected in (
+        (SALE, "contract_view", "index", "P-01", (200, 130, 70, 130, 75, 30, 20, 15)),
+        (
+            BUY,
+            "contract_contractor_view",
+            "analytic_contractor",
+            "1234567890",
+            (300, 175, 125, 165, 85, 30, 15, 10),
+        ),
+    ):
+        contract, _, _ = control_documents[kind]
+        detail = browser.get(reverse(view, args=[contract.pk]))
+        assert detail.status_code == 200
+        data = detail.context
+        acts, total_paid, balance, payable, debt, advance, accrued, retention = expected
+        assert data["balance"] == [acts, total_paid, balance]
+        assert data["recon"][-1]["debet"] == balance
+        assert data["cashflow"][0][1:] == [payable, accrued]
+        assert data["cashflow"][2] == [advance, debt, retention]
+
+        response = browser.get(reverse(summary))
+        assert response.status_code == 200
+        groups = response.context["objs"]
+        assert set(groups) == {key}
+        for totals in (groups[key]["sum"], groups[key]["contracts"][contract.pk]):
+            assert [
+                totals["act_sum"],
+                totals["pay_sum"],
+                totals["debt_act_sum"],
+                totals["debt_prepaid_sum"],
+                totals["retention"],
+            ] == [acts, total_paid, debt, advance, retention]
+
+
+@pytest.mark.parametrize(
+    ("kind", "suffix", "group"),
+    [(SALE, "", "Доходы"), (BUY, "_contractor", "Подрядчики")],
+)
+def test_create_update_filter_and_delete_documents(
+    browser: _Client, reference_data: None, kind: str, suffix: str, group: str
+) -> None:
+    """Проверяет обе ветки CRUD, фильтры и запись журнала при удалении."""
+    browser.force_login(_user(group))
+    project = Project.objects.create(key="P-01", name="Проект")
+    partner = Partner.objects.create(inn="1234567890", name="Контрагент")
+    contract_data = {
+        "number": "К-01",
+        "date": str(DOCUMENT_DATE),
+        "name": "Договор",
+        "project": str(project.pk),
+        "partner": str(partner.pk),
+        "status": str(ContractStatus.objects.get(key=0).pk),
+        "total_sum": "100",
+        "material_sum": "25",
+        "work_sum": "75",
+        "prepaid": "20",
+        "prepaid_close_method": str(PrepaidCloseMethod.objects.get(key=0).pk),
+        "retention_percent": "5",
+    }
+    assert (
+        browser.post(reverse(f"contract{suffix}_add"), contract_data).status_code == 302
+    )
+    contract = Contract.objects.get(number="К-01")
+    assert contract.contract_type == kind
+    act_data = {
+        "number": "А-01",
+        "date": str(DOCUMENT_DATE),
+        "contract": str(contract.pk),
+        "status": str(ActStatus.objects.get(key=4).pk),
+        "total_sum": "40",
+        "material_sum": "10",
+        "work_sum": "30",
+    }
+    payment_data = {
+        "number": "П-01",
+        "date": str(DOCUMENT_DATE),
+        "contract": str(contract.pk),
+        "status": str(PaymentStatus.objects.get(key=0).pk),
+        "total_sum": "30",
+        "prepaid_sum": "10",
+        "retention_sum": "0",
+    }
+    assert browser.post(reverse(f"act{suffix}_add"), act_data).status_code == 302
+    assert (
+        browser.post(reverse(f"payment{suffix}_add"), payment_data).status_code == 302
+    )
+    act = Act.objects.get(number="А-01")
+    payment = Payment.objects.get(number="П-01")
+
+    other_project = Project.objects.create(key="P-02", name="Другой проект")
+    for route, obj, data, field, value in (
+        ("contract", contract, contract_data, "project", project.pk),
+        ("act", act, act_data, "contract__project", project.pk),
+        ("payment", payment, payment_data, "contract__project", project.pk),
+    ):
+        update_url = reverse(f"{route}{suffix}_update", args=[obj.pk])
+        assert (
+            browser.post(update_url, {**data, "number": "Обновлено"}).status_code == 302
+        )
+        obj.refresh_from_db()
+        assert cast(str, obj.number) == "Обновлено"
+        list_url = reverse(f"{route}s{suffix}")
+        response = browser.get(list_url, {field: value})
+        assert list(response.context["objs"]) == [obj]
+        response = browser.get(list_url, {field: other_project.pk})
+        assert list(response.context["objs"]) == []
+
+    deletions = ChangeLog.objects.filter(action_on_model=ChangeLog.LogAction.DELETE)
+    for count, (route, obj) in enumerate(
+        (("payment", payment), ("act", act), ("contract", contract)), start=1
+    ):
+        delete_url = reverse(f"{route}{suffix}_delete", args=[obj.pk])
+        assert browser.get(delete_url).status_code == 200
+        assert deletions.count() == count - 1
+        assert browser.post(delete_url).status_code == 302
+        assert deletions.count() == count
+        assert browser.get(delete_url).status_code == 404
+
+
+def test_delete_request_and_protected_delete(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+) -> None:
+    """Проверяет прямое удаление и отсутствие записи журнала при отказе базы."""
+    browser.force_login(_user("Доходы"))
+    contract, act, _ = control_documents[SALE]
+
+    with pytest.raises(ProtectedError):
+        browser.post(reverse("contract_delete", args=[contract.pk]))
+    assert Contract.objects.filter(pk=contract.pk).exists()
+    assert not ChangeLog.objects.exists()
+
+    assert browser.delete(reverse("act_delete", args=[act.pk])).status_code == 302
+    assert not Act.objects.filter(pk=act.pk).exists()
+    change = ChangeLog.objects.get()
+    assert change.action_on_model == ChangeLog.LogAction.DELETE
+
+
+def test_delete_rolls_back_when_log_cannot_be_saved(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+) -> None:
+    """Сохраняет документ при ошибке записи журнала."""
+    browser.force_login(_user("Доходы"))
+    _, act, _ = control_documents[SALE]
+
+    with (
+        patch.object(ChangeLog, "save", side_effect=RuntimeError("Ошибка журнала")),
+        pytest.raises(RuntimeError, match="Ошибка журнала"),
+    ):
+        browser.post(reverse("act_delete", args=[act.pk]))
+
+    assert Act.objects.filter(pk=act.pk).exists()
+    assert not ChangeLog.objects.exists()

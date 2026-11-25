@@ -157,7 +157,7 @@ class ContractUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract_type"], ["total_sum"]
 
 
-class ContractDeleteView(UserGroupTestMixin, LogDeleteMixin, DeleteView):
+class ContractDeleteView(UserGroupTestMixin, LogDeleteMixin):
     user_groups = ["Доходы"]
     model = Contract
     template_name = "contracts/contract_delete.html"
@@ -235,7 +235,7 @@ class ActUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract__contract_type"], ["total_sum"]
 
 
-class ActDeleteView(UserGroupTestMixin, LogDeleteMixin, DeleteView):
+class ActDeleteView(UserGroupTestMixin, LogDeleteMixin):
     user_groups = ["Доходы"]
     model = Act
     template_name = "acts/act_delete.html"
@@ -309,7 +309,7 @@ class PaymentUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract__contract_type"], ["total_sum"]
 
 
-class PaymentDeleteView(UserGroupTestMixin, LogDeleteMixin, DeleteView):
+class PaymentDeleteView(UserGroupTestMixin, LogDeleteMixin):
     user_groups = ["Доходы"]
     model = Payment
     template_name = "payments/payment_delete.html"
