@@ -1,0 +1,32 @@
+[
+  {
+    "label": "Django: Run Server",
+    "command": "uv",
+    "args": ["run", "--env-file", ".env", "python", "src/manage.py", "runserver"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "Django: Make Migrations",
+    "command": "uv",
+    "args": ["run", "--env-file", ".env", "python", "src/manage.py", "makemigrations"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always"
+  },
+  {
+    "label": "Django: Migrate",
+    "command": "uv",
+    "args": ["run", "--env-file", ".env", "python", "src/manage.py", "migrate"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always"
+  },
+  {
+    "label": "Django: Tests",
+    "command": "uv",
+    "args": ["run", "pytest", "-q"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always"
+  }
+]

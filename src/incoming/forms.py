@@ -1,15 +1,11 @@
-import sys
+"""Формы договоров, актов, платежей и фильтров."""
+
 from decimal import Decimal
 from typing import cast
 
-from django.forms import ChoiceField, Form, ModelForm, Select, ValidationError
+from django.forms import ChoiceField, Form, ModelForm, ValidationError
 
 from .models import *
-
-
-def is_migration():
-    # Проверка аргументов командной строки на наличие миграции
-    return "makemigrations" in sys.argv or "migrate" in sys.argv
 
 
 class ProjectForm(ModelForm):
@@ -169,16 +165,21 @@ class PaymentContractorForm(PaymentForm):
         )
 
 
+def _project_choices() -> list[tuple[str, str]]:
+    """Возвращает актуальные значения фильтра по проекту."""
+    return [("", "ВСЕ")] + [(str(obj.pk), str(obj)) for obj in Project.objects.all()]
+
+
+def _contract_choices() -> list[tuple[str, str]]:
+    """Возвращает актуальные значения фильтра по договору."""
+    return [("", "ВСЕ")] + [(str(obj.pk), str(obj)) for obj in Contract.objects.all()]
+
+
 class ListFilterForm(Form):
-    if not is_migration():
-        projects = [
-            ["", "ВСЕ"],
-        ] + [[str(obj.pk), obj] for obj in Project.objects.all()]
-        project = ChoiceField(widget=Select(), choices=projects, required=False)
-        contracts = [
-            ["", "ВСЕ"],
-        ] + [[str(obj.pk), obj] for obj in Contract.objects.all()]
-        contract = ChoiceField(widget=Select(), choices=contracts, required=False)
+    """Загружает варианты при выводе или проверке выбранного значения."""
+
+    project = ChoiceField(choices=_project_choices, required=False)
+    contract = ChoiceField(choices=_contract_choices, required=False)
 
 
 class PartnerForm(ModelForm):
