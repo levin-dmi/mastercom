@@ -1,25 +1,9 @@
 # Mastercom
 
-Локальный запуск Django и PostgreSQL, начальное заполнение справочников и pytest описаны в [инструкции по разработке](docs/development.md). Текущие задачи перечислены в [плане перехода](TODO.md).
+Mastercom ведёт договоры с клиентами и подрядчиками, акты и платежи и строит отчёты по ним. Приложение работает на Python 3.14, Django 5.2 и PostgreSQL 18. [Рабочий сайт](https://my.mastercom.su/)
 
-## Прежняя установка на Timeweb
+- Локальный запуск, заполнение справочников и тесты. [Разработка](docs/development.md)
+- Выпуск через `make release`, развёртывание через `make deploy`, перенос и восстановление базы. [Администрирование](docs/admin.md)
+- Выпущенная версия и отложенные проверки. [Состояние версии](docs/product.md)
 
-Архивная инструкция для старой версии на MySQL.
-
-- Сделать всех пользователей кроме администратора неактивными
-- Убедиться что есть резервная копия
-- Заменить файлы на хостинге новыми
-- Удалить mastercom/local_settings.py
-- Запустить ssh консоль и venv: 'source /home/m/mastercom/my/public_html/venv/bin/activate'
-- Перейти в каталог 'cd /home/m/mastercom/my/public_html/mastercom'
-- Установить недостающие пакеты 'pip install'
-- Запустить 'python manage.py collectstatic'
-- (тут не понятно, вроде должен файлы из assets или cкопировать в static или видеть а сам не то не другое. копировал вручную.)
-- Запустить миграции 'python manage.py migrate'
-- Проверить результат и включить пользователей
-
-## Настройка рассылок
-Создать в корне сайта файл sendnews.sh
-`#!/bin/sh 
-/home/m/mastercom/my/public_html/venv/bin/python /home/m/mastercom/my/public_html/mastercom/manage.py send_news levin@mastercom.su kd@mastercom.su`
-Дать ему права на запуск и добавить в крон
+[Оглавление документации](docs/README.md)

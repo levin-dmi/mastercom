@@ -15,6 +15,18 @@ record() {
     printf '%s\n' "$2" > "$1.tmp"
     mv -f "$1.tmp" "$1"
 }
+applied_migrations() {
+    local migration_table
+    migration_table=$(compose exec -T db psql -U postgres -d mastercom -XAt -v ON_ERROR_STOP=1 \
+        -c "SELECT to_regclass('public.django_migrations') IS NOT NULL") || return
+    if [[ $migration_table == t ]]; then
+        compose exec -T db psql -U postgres -d mastercom -XAt -F : -v ON_ERROR_STOP=1 \
+            -c 'SELECT app, name FROM public.django_migrations ORDER BY app, name'
+    fi
+}
+verify_backup() {
+    compose exec -T db pg_restore --exit-on-error --file=/dev/null < "$1"
+}
 start_and_check() {
     compose up -d --no-deps --wait app
     compose up -d --no-deps web
@@ -36,6 +48,10 @@ case "$action" in
         source_release=$current
         [[ ! -f pending ]] || read -r source_release < pending
         [[ -n $source_release && -s $source_release/compatible-previous ]] || die 'Нет подтверждённого совместимого релиза. Проверьте резервную копию и миграции.'
+        release=$source_release
+        [[ -f $release/migrations-before ]] || die 'Нет списка миграций до обновления.'
+        applied=$(applied_migrations)
+        [[ $applied == "$(cat "$release/migrations-before")" ]] || die 'Список миграций изменился. Автоматический откат остановлен.'
         read -r release < "$source_release/compatible-previous"
         compose run --rm --no-deps -T app python manage.py migrate --check
         record pending "$source_release"
@@ -65,18 +81,29 @@ if [[ ! -f pending ]]; then
     record pending "$release"
 fi
 compose stop web app
+if [[ ! -f "$release/migrations-before" ]]; then
+    [[ ! -f "$release/migration-started" ]] || die 'Нет списка миграций до начала прерванного обновления.'
+    applied=$(applied_migrations)
+    record "$release/migrations-before" "$applied"
+fi
 mkdir -p backups
-if [[ ! -f "$release/backup" ]]; then
+if [[ -f "$release/backup" ]]; then
+    read -r dump < "$release/backup"
+    verify_backup "$dump"
+else
     dump="backups/${release##*/}.dump"
     compose exec -T db pg_dump -U postgres -Fc mastercom > "$dump.partial"
-    compose exec -T db pg_restore --file=/dev/null < "$dump.partial"
+    verify_backup "$dump.partial"
     mv "$dump.partial" "$dump"
     record "$release/backup" "$dump"
 fi
 # Решение принимается один раз, до любой попытки изменить схему.
 if [[ ! -f "$release/migration-started" ]]; then
-    if [[ -n $current ]] && manage migrate --check; then
-        record "$release/compatible-previous" "$current"
+    if [[ -n $current ]]; then
+        record "$release/previous" "$current"
+        if manage migrate --check; then
+            record "$release/compatible-previous" "$current"
+        fi
     fi
     touch "$release/migration-started"
 fi
