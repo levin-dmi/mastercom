@@ -143,6 +143,39 @@ def _user(*groups: str, password: str | None = None) -> User:
     return user
 
 
+def test_project_activity_in_income_summary(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+) -> None:
+    """Проверяет редактирование активности и её отображение в списке и сводке."""
+    browser.force_login(_user("Доходы"))
+    contract, _, _ = control_documents[SALE]
+    project = cast(Project, contract.project)
+    detail_url = reverse("project_view", args=[project.pk])
+    update_url = reverse("project_update", args=[project.pk])
+    index_url = reverse("index")
+    list_url = reverse("projects")
+    form_data = {"key": project.key, "name": project.name}
+
+    assert project.is_active is True
+    assert b'name="is_active"' in browser.get(update_url).content
+    assert set(browser.get(index_url).context["objs"]) == {project.key}
+    projects_page = browser.get(list_url).content.decode()
+    assert "<th>Активный</th>" in projects_page
+    assert "<td>Да</td>" in projects_page
+
+    assert browser.post(update_url, form_data).status_code == 302
+    project.refresh_from_db()
+    assert project.is_active is False
+    assert "Активный: </strong>Нет" in browser.get(detail_url).content.decode()
+    assert browser.get(index_url).context["objs"] == {}
+    assert "<td>Нет</td>" in browser.get(list_url).content.decode()
+
+    assert browser.post(update_url, {**form_data, "is_active": "on"}).status_code == 302
+    assert "Активный: </strong>Да" in browser.get(detail_url).content.decode()
+    assert set(browser.get(index_url).context["objs"]) == {project.key}
+
+
 def test_login_and_logout_with_csrf(reference_data: None) -> None:
     """Проверяет вход, кнопку выхода и обязательный POST с CSRF."""
     password = "local-test-password"

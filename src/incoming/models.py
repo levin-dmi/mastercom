@@ -33,6 +33,10 @@ class Project(models.Model):
         max_length=32, null=True, blank=True, verbose_name="Название"
     )  # Клин
     description = models.TextField(null=True, blank=True, verbose_name="Описание")
+    is_active = models.BooleanField(
+        default=True,  # pyright: ignore[reportArgumentType]
+        verbose_name="Активный",
+    )
     objects = models.Manager()
 
     def __str__(self):

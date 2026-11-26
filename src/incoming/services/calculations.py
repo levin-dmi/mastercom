@@ -128,8 +128,11 @@ class ContractAnalyticService:
 
     @staticmethod
     def calc_contract_list_data():
+        """Собирает сводку клиентских договоров по активным проектам."""
         objs = {}
-        for ctr in Contract.objects.filter(contract_type=Contract.ContractType.SALE):
+        for ctr in Contract.objects.filter(
+            contract_type=Contract.ContractType.SALE, project__is_active=True
+        ):
             if ctr.project.key not in objs:
                 objs[ctr.project.key] = {
                     "name": ctr.project,

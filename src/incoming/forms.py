@@ -15,6 +15,7 @@ class ProjectForm(ModelForm):
             "key",
             "name",
             "description",
+            "is_active",
         )
 
 

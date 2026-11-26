@@ -44,8 +44,12 @@ class ProjectsView(UserGroupTestMixin, ListView):
             "create_url": "project_add",
             "update_url": "project_update",
             "delete_url": "project_delete",
-            "table_headers": ["Код проекта", "Наименование"],
-            "columns": [{"name": "key", "url": "project_view"}, {"name": "name"}],
+            "table_headers": ["Код проекта", "Наименование", "Активный"],
+            "columns": [
+                {"name": "key", "url": "project_view"},
+                {"name": "name"},
+                {"name": "is_active", "boolean": True},
+            ],
         }
     }
 

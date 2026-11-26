@@ -46,6 +46,8 @@
 
                 {% if column.currency %}
                     <td class="text-end">{% if column.url %}<a href="{% url column.url obj.pk %}">{% endif %}{{ obj|get_obj_attr:column.name|currency }}{% if column.url %}</a>{% endif %}</td>
+                {% elif column.boolean %}
+                    <td>{{ obj|get_obj_attr:column.name|yesno:"Да,Нет" }}</td>
                 {% else %}
                     <td>{% if column.url %}<a href="{% url column.url obj.pk %}">{% endif %}{{ obj|get_obj_attr:column.name }}{% if column.url %}</a>{% endif %}</td>
                 {% endif %}
