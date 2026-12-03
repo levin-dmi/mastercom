@@ -1,6 +1,5 @@
 {% extends "layout/basic.html" %}
 {% load form_navigation %}
-{% load filters %}
 
 {% block content %}
 
@@ -22,51 +21,6 @@
     </form>
 {% endif %}
 
-
-
-
-<div class="card p-0 overflow-auto" >
-    <div class="card-header">
-       <a href="{% source_link request env.create_url %}" class="btn btn-primary btn-sm" role="button">Создать</a>
-    </div><!-- /card-header -->
-
-    <div class="card-body p-0">
-    <table class="table table-hover text-nowrap table-sm m-0">
-        <thead>
-        <tr>
-            {% for table_header in env.table_headers %}
-                <th>{{ table_header }}</th>
-            {% endfor %}
-                <th></th>
-        </tr>
-        </thead>
-        <tbody>
-        {% for obj in objs %}
-        {% row_anchor obj.pk as anchor %}
-        <tr id="{{ anchor }}" style="scroll-margin-top: 5rem">
-            {% for column in env.columns %}
-
-                {% if column.currency %}
-                    <td class="text-end">{% if column.url %}<a href="{% source_link request column.url obj.pk anchor %}">{% endif %}{{ obj|get_obj_attr:column.name|currency }}{% if column.url %}</a>{% endif %}</td>
-                {% elif column.boolean %}
-                    <td>{{ obj|get_obj_attr:column.name|yesno:"Да,Нет" }}</td>
-                {% else %}
-                    <td>{% if column.url %}<a href="{% source_link request column.url obj.pk anchor %}">{% endif %}{{ obj|get_obj_attr:column.name }}{% if column.url %}</a>{% endif %}</td>
-                {% endif %}
-
-            {% endfor %}
-                <td class="text-right">
-                    <a href="{% source_link request env.update_url obj.pk anchor %}"><i class="fa fa-pencil-square-o"></i></a>&nbsp
-                    <a href="{% source_link request env.delete_url obj.pk anchor %}" ><i class="fa fa-trash" aria-hidden="true" style="color: red;"></i></a>
-                </td>
-
-        </tr>
-        {% endfor %}
-
-        </tbody>
-    </table>
-    </div> <!-- /card-body -->
-</div><!-- /card -->
-
+{% source_link request env.create_url as create_url %}
+{% include "list_table.html" %}
 {% endblock %}
-

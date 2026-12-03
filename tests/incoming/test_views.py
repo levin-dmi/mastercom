@@ -578,6 +578,72 @@ def _return_field(response: _Response) -> dict[str, str]:
     return {"return_to": unescape(match[1])}
 
 
+def test_project_detail_lists_only_its_income_contracts(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Проверяет отбор строк и действия с договором в карточке проекта."""
+    browser.force_login(_user("Доходы"))
+    contract, _, _ = control_documents[SALE]
+    project = cast(Project, contract.project)
+    other_project = Project.objects.create(key="P-02")
+    other_contract = Contract.objects.create(
+        number="Другой проект",
+        project=other_project,
+        own_organization=contract.own_organization,
+    )
+    project_url = reverse("project_view", args=[project.pk])
+    page = browser.get(project_url).content.decode()
+
+    assert "<th>Номер</th>" in page
+    assert "<th>Сумма</th>" in page
+    assert f'id="row-{contract.pk}"' in page
+    assert f'id="row-{other_contract.pk}"' not in page
+    assert f'id="row-{control_documents[BUY][0].pk}"' not in page
+    for route in ("contract_view", "contract_update", "contract_delete"):
+        action_url = reverse(route, args=[contract.pk])
+        assert _action_link(page, action_url) == reverse(
+            route,
+            args=[contract.pk],
+            query={"return_to": f"{project_url}#row-{contract.pk}"},
+        )
+
+
+def test_create_first_contract_from_project_detail(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Создаёт первый договор проекта и проверяет возврат к его таблице."""
+    browser.force_login(_user("Доходы"))
+    contract, _, _ = control_documents[SALE]
+    project = Project.objects.create(key="P-02", name="Новый проект")
+    project_url = reverse("project_view", args=[project.pk])
+    add_url = reverse("contract_add_to_prj", args=[project.pk])
+    page = browser.get(project_url).content.decode()
+
+    assert "В проекте пока нет договоров." in page
+    form_url = _action_link(page, add_url)
+    form = browser.get(form_url)
+    assert form.context["form"].initial["project"] == project.pk
+    assert form.context["cancel_url"] == project_url
+
+    response = browser.post(
+        form_url,
+        {
+            **_return_field(form),
+            "number": "Из проекта",
+            "project": project.pk,
+            "partner": cast(Organizations, contract.partner).pk,
+            "own_organization": cast(Organizations, contract.own_organization).pk,
+            "status": cast(ContractStatus, contract.status).pk,
+            "total_sum": "100",
+            "material_sum": "25",
+            "work_sum": "75",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert response.headers["Location"] == project_url
+    assert "Из проекта" in browser.get(project_url).content.decode()
+
+
 @pytest.mark.parametrize(
     ("section", "group"), [("inc", "Доходы"), ("ctr", "Подрядчики")]
 )

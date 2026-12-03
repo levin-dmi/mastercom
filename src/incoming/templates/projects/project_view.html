@@ -8,5 +8,9 @@
 <p><strong>Название проекта: </strong>{{ project.name }}</p>
 <p><strong>Описание: </strong>{{ project.description }}</p>
 <p><strong>Активный: </strong>{{ project.is_active|yesno:"Да,Нет" }}</p>
+
+<h4 class="mt-4">Договоры проекта</h4>
+{% source_link request 'contract_add_to_prj' project.pk as create_url %}
+{% include "list_table.html" with env=contract_table objs=contracts create_label="Создать договор" empty_message="В проекте пока нет договоров." %}
 {% endblock %}
 

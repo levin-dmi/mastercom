@@ -24,6 +24,22 @@ from .services.calculations import *
 from .utils.filters import ActFilter, ContractFilter, PaymentFilter
 from .utils.form_navigation import FormNavigationMixin
 
+CONTRACT_LIST_ENV = {
+    "header": "Договоры",
+    "create_url": "contract_add",
+    "update_url": "contract_update",
+    "delete_url": "contract_delete",
+    "table_headers": ["Номер", "Дата", "Название", "Проект", "Сумма", "Статус"],
+    "columns": [
+        {"name": "number", "url": "contract_view"},
+        {"name": "date"},
+        {"name": "name"},
+        {"name": "project"},
+        {"name": "total_sum", "currency": True},
+        {"name": "status"},
+    ],
+}
+
 
 class AnalyticView(UserGroupTestMixin, TemplateView):
     user_groups = ["Доходы"]
@@ -59,9 +75,20 @@ class ProjectsView(UserGroupTestMixin, ListView):
 
 
 class ProjectDetailView(UserGroupTestMixin, DetailView):
+    """Показывает карточку проекта и его клиентские договоры."""
+
     user_groups = ["Доходы"]
     model = Project
     template_name = "projects/project_view.html"
+    extra_context = {"contract_table": CONTRACT_LIST_ENV}
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Добавляет клиентские договоры открытого проекта."""
+        context = super().get_context_data(**kwargs)
+        context["contracts"] = Contract.objects.filter(
+            project=context["project"], contract_type=Contract.ContractType.SALE
+        ).select_related("project", "status")
+        return context
 
 
 class ProjectCreateView(FormNavigationMixin, UserGroupTestMixin, CreateView):
@@ -100,30 +127,7 @@ class ContractsView(UserGroupTestMixin, FilterView):
     template_name = "list_view2.html"
     context_object_name = "objs"
     filterset_class = ContractFilter
-    extra_context = {
-        "env": {
-            "header": "Договоры",
-            "create_url": "contract_add",
-            "update_url": "contract_update",
-            "delete_url": "contract_delete",
-            "table_headers": [
-                "Номер",
-                "Дата",
-                "Название",
-                "Проект",
-                "Сумма",
-                "Статус",
-            ],
-            "columns": [
-                {"name": "number", "url": "contract_view"},
-                {"name": "date"},
-                {"name": "name"},
-                {"name": "project"},
-                {"name": "total_sum", "currency": True},
-                {"name": "status"},
-            ],
-        }
-    }
+    extra_context = {"env": CONTRACT_LIST_ENV}
     queryset = Contract.objects.filter(contract_type=Contract.ContractType.SALE)
 
 
