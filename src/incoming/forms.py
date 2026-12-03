@@ -185,7 +185,7 @@ class ListFilterForm(Form):
 
 class PartnerForm(ModelForm):
     class Meta:
-        model = Partner
+        model = Organizations
         fields = (
             "inn",
             "name",

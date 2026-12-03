@@ -7,12 +7,16 @@ from django.db import models
 # from incoming.middleware import get_current_user
 
 
-class Partner(models.Model):
+class Organizations(models.Model):
     """Контрагент"""
 
     inn = models.CharField(max_length=12, db_index=True, verbose_name="ИНН")
     name = models.CharField(
         max_length=100, null=True, blank=True, verbose_name="Название"
+    )
+    is_own = models.BooleanField(
+        default=False,  # pyright: ignore[reportArgumentType]
+        verbose_name="Собственная организация",
     )
     objects = models.Manager()
 
@@ -71,7 +75,7 @@ class Contract(models.Model):
         "Project", null=True, on_delete=models.PROTECT, verbose_name="Проект"
     )
     partner = models.ForeignKey(
-        "Partner", null=True, on_delete=models.PROTECT, verbose_name="Контрагент"
+        "Organizations", null=True, on_delete=models.PROTECT, verbose_name="Контрагент"
     )
     contract_type = models.CharField(
         choices=ContractType.choices,

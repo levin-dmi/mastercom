@@ -21,7 +21,7 @@ from incoming.models import (
     ChangeLog,
     Contract,
     ContractStatus,
-    Partner,
+    Organizations,
     Payment,
     PaymentStatus,
     PrepaidCloseMethod,
@@ -87,7 +87,9 @@ def reference_data() -> None:
 def control_documents(reference_data: None) -> dict[str, tuple[Contract, Act, Payment]]:
     """Воспроизводит оба набора договоров из первого шага плана."""
     project = Project.objects.create(key="P-01", name="Контрольный проект")
-    partner = Partner.objects.create(inn="1234567890", name="Контрольный контрагент")
+    partner = Organizations.objects.create(
+        inn="1234567890", name="Контрольный контрагент"
+    )
     cases = (
         (SALE, 400, 100, 0, 10, (120, 80), (70, 55, 5)),
         (BUY, 500, 120, 1, 5, (100, 200), (90, 80, 5)),
@@ -292,7 +294,7 @@ def test_create_update_filter_and_delete_documents(
     """Проверяет обе ветки CRUD, фильтры и запись журнала при удалении."""
     browser.force_login(_user(group))
     project = Project.objects.create(key="P-01", name="Проект")
-    partner = Partner.objects.create(inn="1234567890", name="Контрагент")
+    partner = Organizations.objects.create(inn="1234567890", name="Контрагент")
     contract_data = {
         "number": "К-01",
         "date": str(DOCUMENT_DATE),

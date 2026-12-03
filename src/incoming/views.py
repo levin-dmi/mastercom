@@ -323,7 +323,7 @@ class PaymentDeleteView(UserGroupTestMixin, LogDeleteMixin):
 
 class PartnersView(UserGroupTestMixin, ListView):
     user_groups = ["Подрядчики"]
-    model = Partner
+    model = Organizations
     template_name = "list_view2.html"
     context_object_name = "objs"
     extra_context = {
@@ -340,7 +340,8 @@ class PartnersView(UserGroupTestMixin, ListView):
 
 class PartnerDetailView(UserGroupTestMixin, DetailView):
     user_groups = ["Подрядчики"]
-    model = Partner
+    model = Organizations
+    context_object_name = "partner"
     template_name = "partners/partner_view.html"
 
 
@@ -358,7 +359,7 @@ class PartnerCreateView(UserGroupTestMixin, CreateView):
 
 class PartnerUpdateView(UserGroupTestMixin, UpdateView):
     user_groups = ["Подрядчики"]
-    model = Partner
+    model = Organizations
     template_name = "create.html"
     form_class = PartnerForm
     success_url = reverse_lazy("partners")
@@ -371,7 +372,7 @@ class PartnerUpdateView(UserGroupTestMixin, UpdateView):
 
 class PartnerDeleteView(UserGroupTestMixin, DeleteView):
     user_groups = ["Подрядчики"]
-    model = Partner
+    model = Organizations
     template_name = "partners/partner_delete.html"
     success_url = reverse_lazy("partners")
 
