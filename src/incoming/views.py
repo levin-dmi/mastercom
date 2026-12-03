@@ -384,7 +384,7 @@ class PartnerDeleteView(UserGroupTestMixin, DeleteView):
         context = super().get_context_data(**kwargs)
         context["env"] = {"header": "Удалить партнера"}
         context["undeleted_contracts"] = Contract.objects.filter(
-            partner=context["object"]
+            Q(partner=context["object"]) | Q(own_organization=context["object"])
         )
         return context
 

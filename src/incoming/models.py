@@ -77,6 +77,13 @@ class Contract(models.Model):
     partner = models.ForeignKey(
         "Organizations", null=True, on_delete=models.PROTECT, verbose_name="Контрагент"
     )
+    own_organization = models.ForeignKey(
+        "Organizations",
+        on_delete=models.PROTECT,
+        related_name="own_contracts",
+        limit_choices_to={"is_own": True},
+        verbose_name="Собственная организация",
+    )
     contract_type = models.CharField(
         choices=ContractType.choices,
         max_length=10,

@@ -90,6 +90,9 @@ def control_documents(reference_data: None) -> dict[str, tuple[Contract, Act, Pa
     partner = Organizations.objects.create(
         inn="1234567890", name="Контрольный контрагент"
     )
+    company = Organizations.objects.create(
+        inn="7700000001", name="Наша компания", is_own=True
+    )
     cases = (
         (SALE, 400, 100, 0, 10, (120, 80), (70, 55, 5)),
         (BUY, 500, 120, 1, 5, (100, 200), (90, 80, 5)),
@@ -101,6 +104,7 @@ def control_documents(reference_data: None) -> dict[str, tuple[Contract, Act, Pa
             date=DOCUMENT_DATE,
             project=project,
             partner=partner,
+            own_organization=company,
             contract_type=kind,
             total_sum=Decimal(total),
             material_sum=Decimal(total) / 4,
@@ -315,6 +319,9 @@ def test_create_update_filter_and_delete_documents(
     browser.force_login(_user(group))
     project = Project.objects.create(key="P-01", name="Проект")
     partner = Organizations.objects.create(inn="1234567890", name="Контрагент")
+    company = Organizations.objects.create(
+        inn="7700000001", name="Наша компания", is_own=True
+    )
     contract_data = {
         "number": "К-01",
         "date": str(DOCUMENT_DATE),
@@ -329,10 +336,17 @@ def test_create_update_filter_and_delete_documents(
         "prepaid_close_method": str(PrepaidCloseMethod.objects.get(key=0).pk),
         "retention_percent": "5",
     }
-    assert (
-        browser.post(reverse(f"contract{suffix}_add"), contract_data).status_code == 302
-    )
+    add_url = reverse(f"contract{suffix}_add")
+    assert b'name="own_organization"' in browser.get(add_url).content
+    for invalid_value in ("", str(partner.pk)):
+        response = browser.post(
+            add_url, {**contract_data, "own_organization": invalid_value}
+        )
+        assert "own_organization" in response.context["form"].errors
+    contract_data["own_organization"] = str(company.pk)
+    assert browser.post(add_url, contract_data).status_code == 302
     contract = Contract.objects.get(number="К-01")
+    assert contract.own_organization == company
     assert contract.contract_type == kind
     act_data = {
         "number": "А-01",

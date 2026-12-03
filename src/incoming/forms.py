@@ -30,6 +30,7 @@ class ContractForm(ModelForm):
             "number",
             "date",
             "partner",
+            "own_organization",
             "contract_type",
             "name",
             "description",

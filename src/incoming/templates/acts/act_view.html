@@ -12,6 +12,7 @@
 {% endif %}
 <p><strong>Дата: </strong>{{ act.date }}</p>
 <p><strong>Договор: </strong>{{ act.contract.number }}</p>
+<p><strong>Собственная организация: </strong>{{ act.contract.own_organization|default:"—" }}</p>
 <p><strong>Статус: </strong>{{ act.status.name }}</p>
 <p><strong>Сумма: </strong>{{ act.total_sum|currency }}</p>
 <p><strong>Сумма материалов: </strong>{{ act.material_sum|currency }}</p>
