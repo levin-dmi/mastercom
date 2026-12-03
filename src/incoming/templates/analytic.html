@@ -1,4 +1,5 @@
 {% extends "layout/basic.html" %}
+{% load form_navigation %}
 {% load filters %}
 
 {% block content %}
@@ -8,9 +9,9 @@
     <div class="card-header d-flex">
         <h5 class="mb-0 me-2">{{ prj.name }}</h5>
         {% if 'inc/' in request.path or request.path == '/incoming/' %}
-            <a href="{% url 'contract_add_to_prj' prj.pk %}" role="button">+ договор</a>
+            <a href="{% source_link request 'contract_add_to_prj' prj.pk %}" role="button">+ договор</a>
         {% else %}
-            <a href="{% url 'contract_contracor_add_to_part' prj.pk %}" role="button">+ договор</a>
+            <a href="{% source_link request 'contract_contracor_add_to_part' prj.pk %}" role="button">+ договор</a>
         {% endif %}
         <div class="ms-auto">
         <button class="btn btn-link"
@@ -37,11 +38,12 @@
         </thead>
         <tbody>
             {% for  ctr_name, ctr in prj.contracts.items %}
-            <tr>
+            {% row_anchor ctr.pk as anchor %}
+            <tr id="{{ anchor }}" style="scroll-margin-top: 5rem">
                 {% if 'inc/' in request.path or request.path == '/incoming/' %}
-                <td><a href="{% url 'contract_view' ctr.pk %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
+                <td><a href="{% source_link request 'contract_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
                 {% else %}
-                <td><a href="{% url 'contract_contractor_view' ctr.pk %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
+                <td><a href="{% source_link request 'contract_contractor_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
                 {% endif %}
                 <td>{{ ctr.date|date:'d.m.y' }}</td>
                 <td class="text-end">{{ ctr.total_sum|currency }}</td>

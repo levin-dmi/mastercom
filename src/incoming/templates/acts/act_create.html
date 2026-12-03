@@ -15,6 +15,7 @@ const calcOtherSum = () => {
 
 <form method="post">
     {% csrf_token %}
+    {% include "form_return.html" %}
     Номер: {{ form.number }} <br><br>
     Дата: {{ form.date }} <br><br>
     <label for="{{ form.contract.id_for_label }}">Договор:</label> {{ form.contract }} <br><br>
@@ -30,8 +31,9 @@ const calcOtherSum = () => {
     </div>
     <br>
     Статус: {{ form.status }} <br><br>
-    <input type="button" onclick="history.back();" value="Отменить" class="btn btn-secondary">
-    <input type="submit" value="Добавить" class="btn btn-success">
+    <a href="{{ cancel_url }}" class="btn btn-secondary">Отменить</a>
+    <button type="submit" class="btn btn-success">Сохранить</button>
+    <button type="submit" name="open_record" value="1" class="btn btn-outline-success">Сохранить и открыть акт</button>
 
 </form>
 {% endblock %}

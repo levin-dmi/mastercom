@@ -1,14 +1,15 @@
 {% extends "layout/basic.html" %}
+{% load form_navigation %}
 {% load filters %}
 
 {% block content %}
 <h3 class="text-primary" style="display:inline">Акт № {{ act.number }}</h3>
 {% if 'inc/' in request.path or request.path == '/incoming/' %}
-    <a href="{% url 'act_update' act.pk %}" role="button" class="me-2" >редактировать</a>
-    <a href="{% url 'act_delete' act.pk %}" role="button" class="me-2">удалить</a><br><br>
+    <a href="{% source_link request 'act_update' act.pk %}" role="button" class="me-2" >редактировать</a>
+    <a href="{% source_link request 'act_delete' act.pk %}" role="button" class="me-2">удалить</a><br><br>
 {% else %}
-    <a href="{% url 'act_contractor_update' act.pk %}" role="button" class="me-2" >редактировать</a>
-    <a href="{% url 'act_contractor_delete' act.pk %}" role="button" class="me-2">удалить</a><br><br>
+    <a href="{% source_link request 'act_contractor_update' act.pk %}" role="button" class="me-2" >редактировать</a>
+    <a href="{% source_link request 'act_contractor_delete' act.pk %}" role="button" class="me-2">удалить</a><br><br>
 {% endif %}
 <p><strong>Дата: </strong>{{ act.date }}</p>
 <p><strong>Договор: </strong>{{ act.contract.number }}</p>

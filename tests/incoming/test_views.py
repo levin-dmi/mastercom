@@ -4,6 +4,7 @@ import re
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from html import unescape
 from http.cookies import SimpleCookie
 from typing import Any, Protocol, cast
 from unittest.mock import patch
@@ -190,7 +191,7 @@ def test_partners_navigation_and_actions_within_section(
     )
     list_page = browser.get(partners_url).content.decode()
     assert re.search(rf'href="{partners_url}"\s+class="nav-link active"', list_page)
-    assert f'href="{add_url}"' in list_page
+    assert _action_link(list_page, add_url)
     assert browser.get(add_url).status_code == 200
 
     data = {"inn": "1234567890", "name": "Тестовая организация"}
@@ -201,10 +202,10 @@ def test_partners_navigation_and_actions_within_section(
     delete_url = f"{partners_url}delete/{partner.pk}/"
     list_page = browser.get(partners_url).content.decode()
     detail_page = browser.get(detail_url).content.decode()
-    assert f'href="{detail_url}"' in list_page
+    assert _action_link(list_page, detail_url)
     for action_url in (update_url, delete_url):
-        assert f'href="{action_url}"' in list_page
-        assert f'href="{action_url}"' in detail_page
+        assert _action_link(list_page, action_url)
+        assert _action_link(detail_page, action_url)
         assert browser.get(action_url).status_code == 200
 
     other_section = "ctr" if section == "inc" else "inc"
@@ -543,3 +544,204 @@ def test_searchable_document_fields(
         rf'<option\b(?=[^>]*value="{contract.pk}")(?=[^>]*selected)(?=[^>]*data-code="{contract.number}")[^>]*>',
         initial,
     )
+
+
+def _action_link(html: str, path: str) -> str:
+    """Извлекает ссылку на действие из HTML."""
+    match = re.search(rf'href="({re.escape(path)}(?:\?[^"]*)?)"', html)
+    assert match
+    return unescape(match[1])
+
+
+def _return_field(response: _Response) -> dict[str, str]:
+    """Возвращает адрес из скрытого поля отправляемой формы."""
+    match = re.search(r'name="return_to" value="([^"]*)"', response.content.decode())
+    assert match
+    return {"return_to": unescape(match[1])}
+
+
+@pytest.mark.parametrize(
+    ("section", "group"), [("inc", "Доходы"), ("ctr", "Подрядчики")]
+)
+def test_return_to_partner_list(
+    browser: _Client, reference_data: None, section: str, group: str
+) -> None:
+    """Сохраняет адрес списка между вкладками, при ошибке и удалении из карточки."""
+    browser.force_login(_user(group))
+    partner = Organizations.objects.create(inn="1234567890", name="Партнёр")
+    base = f"/incoming/{section}/partners/"
+    first = f"{base}?sort=name&page=1"
+    second = f"{base}?sort=inn"
+    update = f"{base}update/{partner.pk}/"
+    first_form = browser.get(_action_link(browser.get(first).content.decode(), update))
+    second_form = browser.get(
+        _action_link(browser.get(second).content.decode(), update)
+    )
+    invalid = browser.post(update, _return_field(first_form))
+    assert invalid.context["form"].errors
+    data = {"inn": partner.inn, "name": "Новое имя"}
+    for form, source in ((second_form, second), (invalid, first)):
+        response = browser.post(update, {**data, **_return_field(form)})
+        assert response.headers["Location"] == f"{source}#row-{partner.pk}"
+    html = browser.get(first).content.decode()
+    assert f'id="row-{partner.pk}"' in html
+    detail = _action_link(html, f"{base}view/{partner.pk}/")
+    delete = _action_link(
+        browser.get(detail).content.decode(), f"{base}delete/{partner.pk}/"
+    )
+    delete_form = browser.get(delete)
+    assert (
+        _action_link(delete_form.content.decode(), f"{base}view/{partner.pk}/")
+        == detail
+    )
+    assert browser.post(delete, _return_field(delete_form)).headers["Location"] == first
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "https://example.org/",
+        "//example.org/",
+        "/incoming/ctr/partners/",
+        "/incoming/inc/partners/add/",
+    ],
+)
+def test_return_to_falls_back_to_section_list(
+    browser: _Client, reference_data: None, source: str
+) -> None:
+    """Проверяет резервный адрес при внешнем или неподходящем источнике."""
+    browser.force_login(_user("Доходы"))
+    response = browser.post(
+        reverse("partner_income_add"),
+        {"inn": "1234567890", "name": "Партнёр", "return_to": source},
+    )
+    assert response.headers["Location"] == reverse("partners_income")
+
+
+@pytest.mark.parametrize(
+    ("kind", "suffix", "group"),
+    [(SALE, "", "Доходы"), (BUY, "_contractor", "Подрядчики")],
+)
+def test_return_to_contract_after_act_creation(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+    kind: str,
+    suffix: str,
+    group: str,
+) -> None:
+    """Обычное сохранение возвращает к договору, вторая кнопка открывает акт."""
+    browser.force_login(_user(group))
+    contract, _, _ = control_documents[kind]
+    detail = reverse(f"contract{suffix}_view", args=[contract.pk])
+    add = reverse(f"act{suffix}_add_to_ctr", args=[contract.pk])
+    form_url = _action_link(browser.get(detail).content.decode(), add)
+    form = browser.get(form_url)
+    data = {
+        **_return_field(form),
+        "number": "Новый акт",
+        "date": str(DOCUMENT_DATE),
+        "contract": contract.pk,
+        "status": ActStatus.objects.get(key=4).pk,
+        "total_sum": "10",
+        "material_sum": "3",
+        "work_sum": "7",
+    }
+    assert browser.post(form_url, data).headers["Location"] == detail
+    assert b'name="open_record"' in form.content
+    response = browser.post(
+        form_url, {**data, "number": "Открыть акт", "open_record": "1"}
+    )
+    act = Act.objects.get(number="Открыть акт")
+    act_url = reverse(f"act{suffix}_view", args=[act.pk], query={"return_to": detail})
+    assert response.headers["Location"] == act_url
+    delete = reverse(f"act{suffix}_delete", args=[act.pk])
+    delete_url = _action_link(browser.get(act_url).content.decode(), delete)
+    delete_form = browser.get(delete_url)
+    assert (
+        browser.post(delete_url, _return_field(delete_form)).headers["Location"]
+        == detail
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "group", "summary", "parent_field"),
+    [
+        (BUY, "Подрядчики", "analytic_contractor", "partner"),
+        (SALE, "Доходы", "index", "project"),
+    ],
+)
+def test_return_to_summary_after_contract_creation(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+    kind: str,
+    group: str,
+    summary: str,
+    parent_field: str,
+) -> None:
+    """Открывает создание из сводки и возвращается к ней после записи."""
+    browser.force_login(_user(group))
+    contract, _, _ = control_documents[kind]
+    source = f"{reverse(summary)}?period=2024"
+    add = reverse(
+        "contract_add_to_prj" if kind == SALE else "contract_contracor_add_to_part",
+        args=[getattr(contract, f"{parent_field}_id")],
+    )
+    form_url = _action_link(browser.get(source).content.decode(), add)
+    form = browser.get(form_url)
+    data = {
+        **_return_field(form),
+        "number": "Из сводки",
+        "date": str(DOCUMENT_DATE),
+        "name": "Новый договор",
+        "project": cast(Project, contract.project).pk,
+        "partner": cast(Organizations, contract.partner).pk,
+        "own_organization": cast(Organizations, contract.own_organization).pk,
+        "status": cast(ContractStatus, contract.status).pk,
+        "total_sum": "100",
+        "material_sum": "25",
+        "work_sum": "75",
+        "prepaid": "20",
+        "prepaid_close_method": cast(
+            PrepaidCloseMethod, contract.prepaid_close_method
+        ).pk,
+        "retention_percent": "5",
+    }
+    assert browser.post(form_url, data).headers["Location"] == source
+    assert Contract.objects.get(number="Из сводки").contract_type == kind
+
+
+def test_return_to_filtered_payment_rows_across_sections(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Проверяет фильтр, якорь и маршруты при переключении между разделами."""
+    browser.force_login(_user("Доходы", "Подрядчики"))
+    for kind, suffix in ((BUY, "_contractor"), (SALE, "")):
+        contract, _, payment = control_documents[kind]
+        detail_url = reverse(f"contract{suffix}_view", args=[contract.pk])
+        add = reverse(f"payment{suffix}_add_to_ctr", args=[contract.pk])
+        form_url = _action_link(browser.get(detail_url).content.decode(), add)
+        data = {
+            "number": "Из договора",
+            "date": str(DOCUMENT_DATE),
+            "contract": contract.pk,
+            "status": cast(PaymentStatus, payment.status).pk,
+            "total_sum": "30",
+            "prepaid_sum": "10",
+            "retention_sum": "0",
+        }
+        assert (
+            browser.post(
+                form_url, {**data, **_return_field(browser.get(form_url))}
+            ).headers["Location"]
+            == detail_url
+        )
+
+        source = reverse(f"payments{suffix}", query={"contract": contract.pk})
+        update = reverse(f"payment{suffix}_update", args=[payment.pk])
+        update_url = _action_link(browser.get(source).content.decode(), update)
+        fields = _return_field(browser.get(update_url))
+        returned = browser.post(update_url, {**data, **fields}).headers["Location"]
+        assert returned == f"{source}#row-{payment.pk}"
+        assert list(browser.get(source).context["objs"]) == list(
+            Payment.objects.filter(contract=contract)
+        )

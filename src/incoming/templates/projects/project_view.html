@@ -1,9 +1,10 @@
 {% extends "layout/basic.html" %}
+{% load form_navigation %}
 
 {% block content %}
 <h3 class="text-primary" style="display:inline">Проект № {{ project.key }}</h3>
-<a href="{% url 'project_update' project.pk %}" role="button" class="me-2" >редактировать</a>
-<a href="{% url 'project_delete' project.pk %}" role="button" class="me-2">удалить</a><br><br>
+<a href="{% source_link request 'project_update' project.pk %}" role="button" class="me-2" >редактировать</a>
+<a href="{% source_link request 'project_delete' project.pk %}" role="button" class="me-2">удалить</a><br><br>
 <p><strong>Название проекта: </strong>{{ project.name }}</p>
 <p><strong>Описание: </strong>{{ project.description }}</p>
 <p><strong>Активный: </strong>{{ project.is_active|yesno:"Да,Нет" }}</p>

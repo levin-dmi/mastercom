@@ -1,9 +1,10 @@
+from copy import deepcopy
 from typing import Any
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import FloatField, Q, Sum
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import TemplateView
 from django.views.generic.detail import DetailView
 from django.views.generic.edit import CreateView, DeleteView, UpdateView
@@ -21,6 +22,7 @@ from .forms import *
 from .models import *
 from .services.calculations import *
 from .utils.filters import ActFilter, ContractFilter, PaymentFilter
+from .utils.form_navigation import FormNavigationMixin
 
 
 class AnalyticView(UserGroupTestMixin, TemplateView):
@@ -62,7 +64,7 @@ class ProjectDetailView(UserGroupTestMixin, DetailView):
     template_name = "projects/project_view.html"
 
 
-class ProjectCreateView(UserGroupTestMixin, CreateView):
+class ProjectCreateView(FormNavigationMixin, UserGroupTestMixin, CreateView):
     user_groups = ["Доходы"]
     template_name = "projects/project_create.html"
     form_class = ProjectForm
@@ -70,7 +72,7 @@ class ProjectCreateView(UserGroupTestMixin, CreateView):
     extra_content = {"env": {"header": "Новый проект"}}
 
 
-class ProjectUpdateView(UserGroupTestMixin, UpdateView):
+class ProjectUpdateView(FormNavigationMixin, UserGroupTestMixin, UpdateView):
     user_groups = ["Доходы"]
     model = Project
     template_name = "projects/project_update.html"
@@ -78,7 +80,8 @@ class ProjectUpdateView(UserGroupTestMixin, UpdateView):
     success_url = reverse_lazy("projects")
 
 
-class ProjectDeleteView(UserGroupTestMixin, DeleteView):
+# Basedpyright выводит Never для метода get_success_url в Django DeleteView.
+class ProjectDeleteView(FormNavigationMixin, UserGroupTestMixin, DeleteView):  # pyright: ignore[reportIncompatibleMethodOverride]
     user_groups = ["Доходы"]
     model = Project
     template_name = "projects/project_delete.html"
@@ -138,7 +141,9 @@ class ContractDetailView(UserGroupTestMixin, DetailView):
         return context
 
 
-class ContractCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
+class ContractCreateView(
+    FormNavigationMixin, UserGroupTestMixin, LogCreateMixin, CreateView
+):
     user_groups = ["Доходы"]
     template_name = "contracts/contract_create.html"
     form_class = ContractForm
@@ -154,7 +159,9 @@ class ContractCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
         return context
 
 
-class ContractUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
+class ContractUpdateView(
+    FormNavigationMixin, UserGroupTestMixin, LogUpdateMixin, UpdateView
+):
     user_groups = ["Доходы"]
     model = Contract
     template_name = "contracts/contract_update.html"
@@ -163,7 +170,7 @@ class ContractUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract_type"], ["total_sum"]
 
 
-class ContractDeleteView(UserGroupTestMixin, LogDeleteMixin):
+class ContractDeleteView(FormNavigationMixin, UserGroupTestMixin, LogDeleteMixin):  # pyright: ignore[reportIncompatibleMethodOverride]
     user_groups = ["Доходы"]
     model = Contract
     template_name = "contracts/contract_delete.html"
@@ -214,10 +221,14 @@ class ActDetailView(UserGroupTestMixin, DetailView):
         return context
 
 
-class ActCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
+class ActCreateView(
+    FormNavigationMixin, UserGroupTestMixin, LogCreateMixin, CreateView
+):
     user_groups = ["Доходы"]
     template_name = "acts/act_create.html"
     form_class = ActForm
+    success_url = reverse_lazy("acts")
+    detail_route = "act_view"
     log_data = ["number", "date", "total_sum", "contract__contract_type"]
 
     def get_context_data(self, **kwargs):
@@ -226,13 +237,21 @@ class ActCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
             context["form"].initial["contract"] = context["view"].kwargs["contract_id"]
         return context
 
-    def get_success_url(self):
-        assert self.object is not None
-        act_id = self.object.id
-        return reverse_lazy("act_view", kwargs={"pk": act_id})
+    def get_success_url(self) -> str:
+        """Открывает карточку нового акта по отдельной кнопке."""
+        if self.request.POST.get("open_record") == "1":
+            assert self.object is not None
+            return reverse(
+                self.detail_route,
+                kwargs={"pk": self.object.pk},
+                query={"return_to": source} if (source := self._return_to()) else None,
+            )
+        return super().get_success_url()
 
 
-class ActUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
+class ActUpdateView(
+    FormNavigationMixin, UserGroupTestMixin, LogUpdateMixin, UpdateView
+):
     user_groups = ["Доходы"]
     model = Act
     template_name = "acts/act_update.html"
@@ -241,7 +260,7 @@ class ActUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract__contract_type"], ["total_sum"]
 
 
-class ActDeleteView(UserGroupTestMixin, LogDeleteMixin):
+class ActDeleteView(FormNavigationMixin, UserGroupTestMixin, LogDeleteMixin):  # pyright: ignore[reportIncompatibleMethodOverride]
     user_groups = ["Доходы"]
     model = Act
     template_name = "acts/act_delete.html"
@@ -289,7 +308,9 @@ class PaymentDetailView(UserGroupTestMixin, DetailView):
     template_name = "payments/payment_view.html"
 
 
-class PaymentCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
+class PaymentCreateView(
+    FormNavigationMixin, UserGroupTestMixin, LogCreateMixin, CreateView
+):
     user_groups = ["Доходы"]
     template_name = "payments/payment_create.html"
     form_class = PaymentForm
@@ -306,7 +327,9 @@ class PaymentCreateView(UserGroupTestMixin, LogCreateMixin, CreateView):
         return context
 
 
-class PaymentUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
+class PaymentUpdateView(
+    FormNavigationMixin, UserGroupTestMixin, LogUpdateMixin, UpdateView
+):
     user_groups = ["Доходы"]
     model = Payment
     template_name = "payments/payment_update.html"
@@ -315,7 +338,7 @@ class PaymentUpdateView(UserGroupTestMixin, LogUpdateMixin, UpdateView):
     log_data = ["number", "date", "total_sum", "contract__contract_type"], ["total_sum"]
 
 
-class PaymentDeleteView(UserGroupTestMixin, LogDeleteMixin):
+class PaymentDeleteView(FormNavigationMixin, UserGroupTestMixin, LogDeleteMixin):  # pyright: ignore[reportIncompatibleMethodOverride]
     user_groups = ["Доходы"]
     model = Payment
     template_name = "payments/payment_delete.html"
@@ -364,7 +387,7 @@ class PartnerDetailView(PartnerSectionMixin, DetailView):
     template_name = "partners/partner_view.html"
 
 
-class PartnerCreateView(PartnerSectionMixin, CreateView):
+class PartnerCreateView(FormNavigationMixin, PartnerSectionMixin, CreateView):
     template_name = "create.html"
     form_class = PartnerForm
     success_url = reverse_lazy("partners")
@@ -375,7 +398,7 @@ class PartnerCreateView(PartnerSectionMixin, CreateView):
     }
 
 
-class PartnerUpdateView(PartnerSectionMixin, UpdateView):
+class PartnerUpdateView(FormNavigationMixin, PartnerSectionMixin, UpdateView):
     model = Organizations
     template_name = "create.html"
     form_class = PartnerForm
@@ -387,7 +410,7 @@ class PartnerUpdateView(PartnerSectionMixin, UpdateView):
     }
 
 
-class PartnerDeleteView(PartnerSectionMixin, DeleteView):
+class PartnerDeleteView(FormNavigationMixin, PartnerSectionMixin, DeleteView):  # pyright: ignore[reportIncompatibleMethodOverride]
     model = Organizations
     template_name = "partners/partner_delete.html"
     success_url = reverse_lazy("partners")
@@ -407,6 +430,7 @@ class ContractsContractorView(ContractsView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["env"] = deepcopy(context["env"])
         context["env"]["columns"][0]["url"] = "contract_contractor_view"
         context["env"]["create_url"] = "contract_contractor_add"
         context["env"]["update_url"] = "contract_contractor_update"
@@ -453,6 +477,7 @@ class ActContractorView(ActsView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["env"] = deepcopy(context["env"])
         context["env"]["columns"][0]["url"] = "act_contractor_view"
         context["env"]["create_url"] = "act_contractor_add"
         context["env"]["update_url"] = "act_contractor_update"
@@ -470,10 +495,8 @@ class ActContractorCreateView(ActCreateView):
     user_groups = ["Подрядчики"]
     form_class = ActContractorForm
 
-    def get_success_url(self):
-        assert self.object is not None
-        act_id = self.object.id
-        return reverse_lazy("act_contractor_view", kwargs={"pk": act_id})
+    success_url = reverse_lazy("acts_contractor")
+    detail_route = "act_contractor_view"
 
 
 class ActContractorUpdateView(ActUpdateView):
@@ -493,6 +516,7 @@ class PaymentContractorView(PaymentsView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["env"] = deepcopy(context["env"])
         context["env"]["columns"][0]["url"] = "payment_contractor_view"
         context["env"]["create_url"] = "payment_contractor_add"
         context["env"]["update_url"] = "payment_contractor_update"

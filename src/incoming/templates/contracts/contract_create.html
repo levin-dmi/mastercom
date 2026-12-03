@@ -17,6 +17,7 @@ const calcOtherSum = () => {
 
 <form id="form" method="post">
     {% csrf_token %}
+    {% include "form_return.html" %}
     Номер: {{ form.number }} <br><br>
     Дата: {{ form.date }} <br><br>
     {{ form.own_organization.errors }}
@@ -41,7 +42,7 @@ const calcOtherSum = () => {
     Удержание аванса: {{ form.prepaid_close_method }} <br><br>
     Удержание с КС, %: {{ form.retention_percent }} <br><br>
     Статус: {{ form.status }} <br><br>
-    <input type="button" onclick="history.back();" value="Отменить" class="btn btn-secondary">
+    <a href="{{ cancel_url }}" class="btn btn-secondary">Отменить</a>
     <input type="submit" value="Добавить" class="btn btn-success">
 </form>
 

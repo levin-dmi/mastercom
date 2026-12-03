@@ -4,8 +4,9 @@
 
 <form method="post">
     {% csrf_token %}
+    {% include "form_return.html" %}
     {{ form.as_p }}
-    <input type="button" onclick="history.back();" value="Отменить"/>
+    <a href="{{ cancel_url }}" class="btn btn-secondary">Отменить</a>
     <input type="submit" value="Применить">
 </form>
 {% endblock %}

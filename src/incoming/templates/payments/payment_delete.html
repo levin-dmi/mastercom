@@ -4,8 +4,9 @@
 <h1>Удаление Платежа</h1>
 <form method="post">
     {% csrf_token %}
+    {% include "form_return.html" %}
     <p>Вы уверены что хотите удалить "{{ object.number }}"?</p>
-    <input type="button" onclick="history.back();" value="Отменить"/>
+    <a href="{{ cancel_url }}" class="btn btn-secondary">Отменить</a>
     <input type="submit" value="Подтвердить">
 </form>
 {% endblock %}
