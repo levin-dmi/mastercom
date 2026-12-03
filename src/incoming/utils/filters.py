@@ -1,6 +1,7 @@
 import django_filters
 
 from incoming.models import *
+from incoming.widgets import DocumentSearchSelect
 
 
 def get_contract_choices(request):
@@ -34,11 +35,15 @@ def get_project_choices(request):
 class ActFilter(django_filters.FilterSet):
     # django-filter принимает функции для вычисления queryset по запросу.
     contract__project = django_filters.ModelChoiceFilter(
+        widget=DocumentSearchSelect,
+        empty_label="Все",
         field_name="contract__project",
         label="Проект",
         queryset=get_project_choices,  # pyright: ignore[reportArgumentType]
     )
     contract = django_filters.ModelChoiceFilter(
+        widget=DocumentSearchSelect,
+        empty_label="Все",
         field_name="contract",
         label="Договор",
         queryset=get_contract_choices,  # pyright: ignore[reportArgumentType]
@@ -63,7 +68,11 @@ class PaymentFilter(ActFilter):
 
 class ContractFilter(django_filters.FilterSet):
     project = django_filters.ModelChoiceFilter(
-        field_name="project", label="Проект", queryset=Project.objects.all()
+        widget=DocumentSearchSelect,
+        empty_label="Все",
+        field_name="project",
+        label="Проект",
+        queryset=Project.objects.all(),
     )
 
     class Meta:

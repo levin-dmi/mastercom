@@ -25,7 +25,7 @@ const calcOtherSum = () => {
     Тип договора: {{ form.contract_type }} <br><br>
     Название: {{ form.name }} <br><br>
     Описание: {{ form.description }} <br><br>
-    Проект: {{ form.project }} <br><br>
+    <label for="{{ form.project.id_for_label }}">Проект:</label> {{ form.project }} <br><br>
     <div class="card">
         <div class="card-header">
             Сумма договора: {{ form.total_sum }}

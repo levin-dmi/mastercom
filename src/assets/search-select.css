@@ -1,0 +1,5 @@
+select[data-searchable] + .ts-wrapper {
+    display: inline-block;
+    width: min(32rem, 100%);
+    vertical-align: middle;
+}

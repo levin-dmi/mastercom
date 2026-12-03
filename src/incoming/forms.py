@@ -1,11 +1,12 @@
 """Формы договоров, актов, платежей и фильтров."""
 
 from decimal import Decimal
-from typing import cast
+from typing import ClassVar, cast
 
 from django.forms import ChoiceField, Form, ModelForm, ValidationError
 
 from .models import *
+from .widgets import DocumentSearchSelect
 
 
 class ProjectForm(ModelForm):
@@ -26,6 +27,9 @@ class ContractForm(ModelForm):
 
     class Meta:
         model = Contract
+        widgets: ClassVar[dict[str, type[DocumentSearchSelect]]] = {
+            "project": DocumentSearchSelect
+        }
         fields = (
             "number",
             "date",
@@ -76,6 +80,9 @@ class ContractForm(ModelForm):
 class ActForm(ModelForm):
     class Meta:
         model = Act
+        widgets: ClassVar[dict[str, type[DocumentSearchSelect]]] = {
+            "contract": DocumentSearchSelect
+        }
         fields = (
             "number",
             "date",
@@ -123,6 +130,9 @@ class ActContractorForm(ActForm):
 class PaymentForm(ModelForm):
     class Meta:
         model = Payment
+        widgets: ClassVar[dict[str, type[DocumentSearchSelect]]] = {
+            "contract": DocumentSearchSelect
+        }
         fields = (
             "number",
             "date",

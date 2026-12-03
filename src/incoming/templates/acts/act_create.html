@@ -17,7 +17,7 @@ const calcOtherSum = () => {
     {% csrf_token %}
     Номер: {{ form.number }} <br><br>
     Дата: {{ form.date }} <br><br>
-    Договор: {{ form.contract }} <br><br>
+    <label for="{{ form.contract.id_for_label }}">Договор:</label> {{ form.contract }} <br><br>
     <div class="card">
         <div class="card-header">
             Сумма акта: {{ form.total_sum }}

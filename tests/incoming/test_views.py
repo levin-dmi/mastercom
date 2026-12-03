@@ -493,3 +493,53 @@ def test_delete_rolls_back_when_log_cannot_be_saved(
 
     assert Act.objects.filter(pk=act.pk).exists()
     assert not ChangeLog.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("kind", "section", "group"),
+    [(SALE, "inc", "Доходы"), (BUY, "ctr", "Подрядчики")],
+)
+def test_searchable_document_fields(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+    kind: str,
+    section: str,
+    group: str,
+) -> None:
+    """Проверяет поля поиска на рабочих страницах и исходный выбор документа."""
+    browser.force_login(_user(group))
+    contract, act, payment = control_documents[kind]
+    for resource, obj, field in (
+        ("contracts", contract, "project"),
+        ("acts", act, "contract"),
+        ("payments", payment, "contract"),
+    ):
+        base = f"/incoming/{section}/{resource}/"
+        filter_fields = (
+            {"project"}
+            if resource == "contracts"
+            else {"contract__project", "contract"}
+        )
+        for url, expected in (
+            (base, filter_fields),
+            (f"{base}add/", {field}),
+            (f"{base}update/{obj.pk}/", {field}),
+        ):
+            html = browser.get(url).content.decode()
+            selects = re.findall(r"<select\b[^>]*>", html)
+            assert {
+                tag.split('name="')[1].split('"')[0]
+                for tag in selects
+                if "data-searchable" in tag
+            } == expected
+            assert "search-select.js" in html
+            if resource != "contracts":
+                assert f'data-code="{contract.number}"' in html
+                assert f'data-code="К-{BUY if kind == SALE else SALE}"' not in html
+    initial = browser.get(
+        f"/incoming/{section}/acts/add/{contract.pk}/"
+    ).content.decode()
+    assert re.search(
+        rf'<option\b(?=[^>]*value="{contract.pk}")(?=[^>]*selected)(?=[^>]*data-code="{contract.number}")[^>]*>',
+        initial,
+    )

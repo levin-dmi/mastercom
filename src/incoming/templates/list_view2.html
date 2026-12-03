@@ -6,7 +6,7 @@
 
 
 {% if filter.form %}
-<form method="GET" class="post-form pb-3 overflow-x-scroll">{% csrf_token %}
+<form method="GET" class="post-form pb-3">{% csrf_token %}
     {% for field in filter.form %}
 
         {{ field.errors }}
