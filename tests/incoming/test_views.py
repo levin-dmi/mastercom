@@ -169,6 +169,61 @@ def test_partner_ownership_in_create_form_and_list(
     assert f"<td>{'Да' if is_own else 'Нет'}</td>" in page
 
 
+@pytest.mark.parametrize(
+    ("group", "section_url_name", "section"),
+    [("Доходы", "index", "inc"), ("Подрядчики", "analytic_contractor", "ctr")],
+)
+def test_partners_navigation_and_actions_within_section(
+    browser: _Client,
+    reference_data: None,
+    group: str,
+    section_url_name: str,
+    section: str,
+) -> None:
+    """Проверяет ссылки, доступ и возврат к списку партнеров в своем разделе."""
+    browser.force_login(_user(group))
+    partners_url = f"/incoming/{section}/partners/"
+    add_url = f"{partners_url}add/"
+    assert (
+        f'href="{partners_url}"'
+        in browser.get(reverse(section_url_name)).content.decode()
+    )
+    list_page = browser.get(partners_url).content.decode()
+    assert re.search(rf'href="{partners_url}"\s+class="nav-link active"', list_page)
+    assert f'href="{add_url}"' in list_page
+    assert browser.get(add_url).status_code == 200
+
+    data = {"inn": "1234567890", "name": "Тестовая организация"}
+    assert browser.post(add_url, data).headers["Location"] == partners_url
+    partner = Organizations.objects.get(inn=data["inn"])
+    detail_url = f"{partners_url}view/{partner.pk}/"
+    update_url = f"{partners_url}update/{partner.pk}/"
+    delete_url = f"{partners_url}delete/{partner.pk}/"
+    list_page = browser.get(partners_url).content.decode()
+    detail_page = browser.get(detail_url).content.decode()
+    assert f'href="{detail_url}"' in list_page
+    for action_url in (update_url, delete_url):
+        assert f'href="{action_url}"' in list_page
+        assert f'href="{action_url}"' in detail_page
+        assert browser.get(action_url).status_code == 200
+
+    other_section = "ctr" if section == "inc" else "inc"
+    for url in (partners_url, add_url, detail_url, update_url, delete_url):
+        assert (
+            browser.get(url.replace(f"/{section}/", f"/{other_section}/")).status_code
+            == 403
+        )
+
+    assert (
+        browser.post(update_url, {**data, "name": "Новое имя"}).headers["Location"]
+        == partners_url
+    )
+    partner.refresh_from_db()
+    assert partner.name == "Новое имя"
+    assert browser.post(delete_url).headers["Location"] == partners_url
+    assert not Organizations.objects.filter(pk=partner.pk).exists()
+
+
 def test_project_activity_in_income_summary(
     browser: _Client,
     control_documents: dict[str, tuple[Contract, Act, Payment]],

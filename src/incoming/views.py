@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import FloatField, Q, Sum
 from django.shortcuts import redirect
@@ -321,36 +323,48 @@ class PaymentDeleteView(UserGroupTestMixin, LogDeleteMixin):
     log_data = ["number", "date", "total_sum", "contract__contract_type"]
 
 
-class PartnersView(UserGroupTestMixin, ListView):
+class PartnerSectionMixin(UserGroupTestMixin):
+    """Задаёт группу доступа и имена маршрутов справочника в разделе."""
+
     user_groups = ["Подрядчики"]
+    partner_urls = {
+        "create_url": "partner_add",
+        "view_url": "partner_view",
+        "update_url": "partner_update",
+        "delete_url": "partner_delete",
+    }
+
+
+class PartnersView(PartnerSectionMixin, ListView):
+    """Показывает список партнеров и ссылки на действия в текущем разделе."""
+
     model = Organizations
     template_name = "list_view2.html"
     context_object_name = "objs"
-    extra_context = {
-        "env": {
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Передаёт шаблону список колонок и адреса действий."""
+        context = super().get_context_data(**kwargs)
+        context["env"] = {
             "header": "Партнеры",
-            "create_url": "partner_add",
-            "update_url": "partner_update",
-            "delete_url": "partner_delete",
+            **self.partner_urls,
             "table_headers": ["ИНН", "Наименование", "Собственная организация"],
             "columns": [
-                {"name": "inn", "url": "partner_view"},
+                {"name": "inn", "url": self.partner_urls["view_url"]},
                 {"name": "name"},
                 {"name": "is_own", "boolean": True},
             ],
         }
-    }
+        return context
 
 
-class PartnerDetailView(UserGroupTestMixin, DetailView):
-    user_groups = ["Подрядчики"]
+class PartnerDetailView(PartnerSectionMixin, DetailView):
     model = Organizations
     context_object_name = "partner"
     template_name = "partners/partner_view.html"
 
 
-class PartnerCreateView(UserGroupTestMixin, CreateView):
-    user_groups = ["Подрядчики"]
+class PartnerCreateView(PartnerSectionMixin, CreateView):
     template_name = "create.html"
     form_class = PartnerForm
     success_url = reverse_lazy("partners")
@@ -361,8 +375,7 @@ class PartnerCreateView(UserGroupTestMixin, CreateView):
     }
 
 
-class PartnerUpdateView(UserGroupTestMixin, UpdateView):
-    user_groups = ["Подрядчики"]
+class PartnerUpdateView(PartnerSectionMixin, UpdateView):
     model = Organizations
     template_name = "create.html"
     form_class = PartnerForm
@@ -374,8 +387,7 @@ class PartnerUpdateView(UserGroupTestMixin, UpdateView):
     }
 
 
-class PartnerDeleteView(UserGroupTestMixin, DeleteView):
-    user_groups = ["Подрядчики"]
+class PartnerDeleteView(PartnerSectionMixin, DeleteView):
     model = Organizations
     template_name = "partners/partner_delete.html"
     success_url = reverse_lazy("partners")

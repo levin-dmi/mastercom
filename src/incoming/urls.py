@@ -1,6 +1,15 @@
-from django.urls import path
+from django.urls import path, reverse_lazy
 
 from .views import *
+
+income_partner_groups = ["Доходы"]
+income_partner_urls = {
+    "create_url": "partner_income_add",
+    "view_url": "partner_income_view",
+    "update_url": "partner_income_update",
+    "delete_url": "partner_income_delete",
+}
+income_partners_url = reverse_lazy("partners_income")
 
 urlpatterns = [
     path("", AnalyticView.as_view(), name="index"),
@@ -18,6 +27,41 @@ urlpatterns = [
         "inc/projects/delete/<int:pk>/",
         ProjectDeleteView.as_view(),
         name="project_delete",
+    ),
+    path(
+        "inc/partners/",
+        PartnersView.as_view(
+            user_groups=income_partner_groups, partner_urls=income_partner_urls
+        ),
+        name="partners_income",
+    ),
+    path(
+        "inc/partners/add/",
+        PartnerCreateView.as_view(
+            user_groups=income_partner_groups, success_url=income_partners_url
+        ),
+        name="partner_income_add",
+    ),
+    path(
+        "inc/partners/view/<int:pk>/",
+        PartnerDetailView.as_view(
+            user_groups=income_partner_groups, partner_urls=income_partner_urls
+        ),
+        name="partner_income_view",
+    ),
+    path(
+        "inc/partners/update/<int:pk>/",
+        PartnerUpdateView.as_view(
+            user_groups=income_partner_groups, success_url=income_partners_url
+        ),
+        name="partner_income_update",
+    ),
+    path(
+        "inc/partners/delete/<int:pk>/",
+        PartnerDeleteView.as_view(
+            user_groups=income_partner_groups, success_url=income_partners_url
+        ),
+        name="partner_income_delete",
     ),
     path("inc/contracts/", ContractsView.as_view(), name="contracts"),
     path("inc/contracts/add/", ContractCreateView.as_view(), name="contract_add"),

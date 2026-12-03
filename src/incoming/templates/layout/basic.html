@@ -103,6 +103,9 @@
                     <a href="{% url 'projects' %}" {% if '/projects/' in request.path %} class="nav-link active" aria-current="page" {% else %} class="nav-link" {% endif %}>Проекты</a>
                 </li>
                 <li class="nav-item">
+                    <a href="{% url 'partners_income' %}" {% if '/partners/' in request.path %} class="nav-link active" aria-current="page" {% else %} class="nav-link" {% endif %}>Партнеры</a>
+                </li>
+                <li class="nav-item">
                     <a href="{% url 'contracts' %}" {% if '/contracts/' in request.path %} class="nav-link active" aria-current="page" {% else %} class="nav-link" {% endif %}>Договоры</a>
                 </li>
                 <li class="nav-item">

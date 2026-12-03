@@ -2,8 +2,8 @@
 
 {% block content %}
 <h3 class="text-primary" style="display:inline">{{ partner.name }}</h3>
-<a href="{% url 'partner_update' partner.pk %}" role="button" class="me-2" >редактировать</a>
-<a href="{% url 'partner_delete' partner.pk %}" role="button" class="me-2">удалить</a><br><br>
+<a href="{% url view.partner_urls.update_url partner.pk %}" role="button" class="me-2" >редактировать</a>
+<a href="{% url view.partner_urls.delete_url partner.pk %}" role="button" class="me-2">удалить</a><br><br>
 <p><strong>ИНН: </strong>{{ partner.inn }}</p>
 <p><strong>Наименование: </strong>{{ partner.name }}</p>
 {% endblock %}
