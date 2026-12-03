@@ -145,6 +145,26 @@ def _user(*groups: str, password: str | None = None) -> User:
     return user
 
 
+@pytest.mark.parametrize("is_own", [False, True])
+def test_partner_ownership_in_create_form_and_list(
+    browser: _Client, reference_data: None, is_own: bool
+) -> None:
+    """Проверяет сохранение флажка организации и его отображение в списке."""
+    browser.force_login(_user("Подрядчики"))
+    url = reverse("partner_add")
+    assert b'name="is_own"' in browser.get(url).content
+
+    data = {"inn": "1234567890", "name": "Тестовая организация"}
+    if is_own:
+        data["is_own"] = "on"
+    assert browser.post(url, data).status_code == 302
+    assert Organizations.objects.get(inn=data["inn"]).is_own is is_own
+
+    page = browser.get(reverse("partners")).content.decode()
+    assert "<th>Собственная организация</th>" in page
+    assert f"<td>{'Да' if is_own else 'Нет'}</td>" in page
+
+
 def test_project_activity_in_income_summary(
     browser: _Client,
     control_documents: dict[str, tuple[Contract, Act, Payment]],

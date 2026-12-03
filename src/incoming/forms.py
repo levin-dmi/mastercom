@@ -189,4 +189,5 @@ class PartnerForm(ModelForm):
         fields = (
             "inn",
             "name",
+            "is_own",
         )

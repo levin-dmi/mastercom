@@ -332,8 +332,12 @@ class PartnersView(UserGroupTestMixin, ListView):
             "create_url": "partner_add",
             "update_url": "partner_update",
             "delete_url": "partner_delete",
-            "table_headers": ["ИНН", "Наименование"],
-            "columns": [{"name": "inn", "url": "partner_view"}, {"name": "name"}],
+            "table_headers": ["ИНН", "Наименование", "Собственная организация"],
+            "columns": [
+                {"name": "inn", "url": "partner_view"},
+                {"name": "name"},
+                {"name": "is_own", "boolean": True},
+            ],
         }
     }
 
