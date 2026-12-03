@@ -41,7 +41,12 @@
             {% row_anchor ctr.pk as anchor %}
             <tr id="{{ anchor }}" style="scroll-margin-top: 5rem">
                 {% if 'inc/' in request.path or request.path == '/incoming/' %}
-                <td><a href="{% source_link request 'contract_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
+                <td>
+                    <a href="{% source_link request 'contract_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25 }}</a>
+                    {% if ctr.own_organization_name %}
+                    <div class="small text-muted">{{ ctr.own_organization_name }}</div>
+                    {% endif %}
+                </td>
                 {% else %}
                 <td><a href="{% source_link request 'contract_contractor_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25}}</a> </td>
                 {% endif %}

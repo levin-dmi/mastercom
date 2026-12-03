@@ -150,6 +150,24 @@ def _user(*groups: str, password: str | None = None) -> User:
     return user
 
 
+def test_project_analytics_shows_own_organization_below_contract_name(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Проверяет название собственной организации под ссылкой на договор."""
+    contract, _, _ = control_documents[SALE]
+    browser.force_login(_user("Доходы"))
+
+    response = browser.get(reverse("index"))
+
+    assert response.status_code == 200
+    assert re.search(
+        rf'<tr id="row-{contract.pk}"[^>]*>\s*<td>\s*'
+        r"<a [^>]*>К-sale \(None\)</a>\s*"
+        r'<div class="small text-muted">Наша компания</div>',
+        response.content.decode(),
+    )
+
+
 @pytest.mark.parametrize("is_own", [False, True])
 def test_partner_ownership_in_create_form_and_list(
     browser: _Client, reference_data: None, is_own: bool

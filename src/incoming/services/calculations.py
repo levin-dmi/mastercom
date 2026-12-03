@@ -132,7 +132,7 @@ class ContractAnalyticService:
         objs = {}
         for ctr in Contract.objects.filter(
             contract_type=Contract.ContractType.SALE, project__is_active=True
-        ):
+        ).select_related("own_organization"):
             if ctr.project.key not in objs:
                 objs[ctr.project.key] = {
                     "name": ctr.project,
@@ -196,6 +196,7 @@ class ContractAnalyticService:
             objs[ctr.project.key]["contracts"][ctr.pk] = {
                 "pk": ctr.pk,
                 "num_name": f"{ctr.number} ({ctr.name})",
+                "own_organization_name": ctr.own_organization.name,
                 "date": ctr.date,
                 "total_sum": ctr.total_sum,
                 "act_sum": act_sum,
