@@ -3,6 +3,17 @@
 {% load filters %}
 
 {% block content %}
+{% if request.resolver_match.url_name == 'index' %}
+<form method="get" class="d-flex align-items-center gap-2 mb-3">
+    <label for="project-status">Проекты</label>
+    <select id="project-status" name="project_status" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
+        {% for value, label in project_status_choices %}
+            <option value="{{ value }}"{% if value == project_status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <noscript><button type="submit" class="btn btn-primary btn-sm">Применить</button></noscript>
+</form>
+{% endif %}
 {% for prj_name, prj in objs.items %}
 
 <div class="card border-secondary p-0 mb-4 overflow-auto">
@@ -77,6 +88,10 @@
     </div> <!-- /card-body -->
 </div><!-- /card -->
 
+{% empty %}
+    {% if request.resolver_match.url_name == 'index' %}
+        <p>Нет проектов с клиентскими договорами для выбранного фильтра.</p>
+    {% endif %}
 {% endfor %}
 {% endblock %}
 

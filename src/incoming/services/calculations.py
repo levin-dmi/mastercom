@@ -2,6 +2,7 @@
 
 import enum
 from decimal import Decimal
+from typing import Any
 
 from django.db.models import Q, Sum
 
@@ -127,19 +128,30 @@ class ContractAnalyticService:
         return calc
 
     @staticmethod
-    def calc_contract_list_data():
-        """Собирает сводку клиентских договоров по активным проектам."""
+    def calc_contract_list_data(
+        *, project_active: bool | None = True
+    ) -> dict[str | int, dict[str, Any]]:
+        """Собирает клиентские договоры по активности проекта или по всем статусам."""
         objs = {}
         for ctr in Contract.objects.filter(
-            contract_type=Contract.ContractType.SALE, project__is_active=True
-        ).select_related("own_organization"):
-            if ctr.project.key not in objs:
-                objs[ctr.project.key] = {
+            contract_type=Contract.ContractType.SALE,
+            project__is_active__in=(True, False)
+            if project_active is None
+            else (project_active,),
+        ).select_related("own_organization", "project"):
+            project_key = ctr.project.key
+            if project_key in objs and objs[project_key]["pk"] != ctr.project.pk:
+                # Код может повторяться у разных проектов.
+                project_key = ctr.project.pk
+            if project_key not in objs:
+                objs[project_key] = {
                     "name": ctr.project,
                     "pk": ctr.project.pk,
                     "contracts": {},
                     "sum": {},
                 }
+            group = objs[project_key]
+            totals = group["sum"]
 
             act_sum = (
                 Act.objects.aggregate(
@@ -180,20 +192,15 @@ class ContractAnalyticService:
                 retention = (
                     act_sum * ctr.retention_percent / 100 - retention_pay_sum
                 ).quantize(DEC1)
-                objs[ctr.project.key]["sum"]["debt_act_sum"] = (
-                    objs[ctr.project.key]["sum"].get("debt_act_sum", 0) + debt_act_sum
+                totals["debt_act_sum"] = totals.get("debt_act_sum", 0) + debt_act_sum
+                totals["debt_prepaid_sum"] = (
+                    totals.get("debt_prepaid_sum", 0) + debt_prepaid_sum
                 )
-                objs[ctr.project.key]["sum"]["debt_prepaid_sum"] = (
-                    objs[ctr.project.key]["sum"].get("debt_prepaid_sum", 0)
-                    + debt_prepaid_sum
-                )
-                objs[ctr.project.key]["sum"]["retention"] = (
-                    objs[ctr.project.key]["sum"].get("retention", 0) + retention
-                )
+                totals["retention"] = totals.get("retention", 0) + retention
             else:
                 debt_act_sum, debt_prepaid_sum, retention = "?" * 3
 
-            objs[ctr.project.key]["contracts"][ctr.pk] = {
+            group["contracts"][ctr.pk] = {
                 "pk": ctr.pk,
                 "num_name": f"{ctr.number} ({ctr.name})",
                 "own_organization_name": ctr.own_organization.name,
@@ -206,15 +213,9 @@ class ContractAnalyticService:
                 "retention": retention,
             }
 
-            objs[ctr.project.key]["sum"]["total_sum"] = objs[ctr.project.key][
-                "sum"
-            ].get("total_sum", 0) + (ctr.total_sum or 0)
-            objs[ctr.project.key]["sum"]["act_sum"] = (
-                objs[ctr.project.key]["sum"].get("act_sum", 0) + act_sum
-            )
-            objs[ctr.project.key]["sum"]["pay_sum"] = (
-                objs[ctr.project.key]["sum"].get("pay_sum", 0) + pay_sum
-            )
+            totals["total_sum"] = totals.get("total_sum", 0) + (ctr.total_sum or 0)
+            totals["act_sum"] = totals.get("act_sum", 0) + act_sum
+            totals["pay_sum"] = totals.get("pay_sum", 0) + pay_sum
 
         return objs
 

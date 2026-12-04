@@ -150,6 +150,49 @@ def _user(*groups: str, password: str | None = None) -> User:
     return user
 
 
+@pytest.mark.parametrize(
+    ("status", "expected_names"),
+    [
+        (None, {"Контрольный проект"}),
+        ("active", {"Контрольный проект"}),
+        ("closed", {"Закрытый проект"}),
+        ("all", {"Контрольный проект", "Закрытый проект"}),
+    ],
+)
+def test_project_status_filter_in_analytics(
+    browser: _Client,
+    control_documents: dict[str, tuple[Contract, Act, Payment]],
+    status: str | None,
+    expected_names: set[str],
+) -> None:
+    """Проверяет выбранный статус и состав проектов на странице аналитики."""
+    active_contract = control_documents[SALE][0]
+    closed = Project.objects.create(key="P-01", name="Закрытый проект", is_active=False)
+    Contract.objects.create(
+        project=closed, own_organization=active_contract.own_organization
+    )
+    Contract.objects.create(
+        project=None, own_organization=active_contract.own_organization
+    )
+    browser.force_login(_user("Доходы"))
+
+    page = browser.get(reverse("index"), {"project_status": status} if status else {})
+
+    assert page.status_code == 200
+    assert {
+        group["name"].name for group in page.context["objs"].values()
+    } == expected_names
+    html = page.content.decode()
+    assert 'name="project_status"' in html
+    for value, label in (
+        ("active", "Активные"),
+        ("closed", "Закрытые"),
+        ("all", "Все"),
+    ):
+        selected = " selected" if value == (status or "active") else ""
+        assert f'<option value="{value}"{selected}>{label}</option>' in html
+
+
 def test_project_name_in_analytics_opens_project_detail(
     browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
 ) -> None:

@@ -42,14 +42,24 @@ CONTRACT_LIST_ENV = {
 
 
 class AnalyticView(UserGroupTestMixin, TemplateView):
+    """Показывает сводку клиентских договоров по статусу проекта."""
+
     user_groups = ["Доходы"]
     template_name = "analytic.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Выбирает статус проектов из параметров запроса."""
         context = super().get_context_data(**kwargs)
+        choices = {"active": "Активные", "closed": "Закрытые", "all": "Все"}
+        status = self.request.GET.get("project_status", "active")
+        if status not in choices:
+            status = "active"
         context["env"] = {"header": "Аналитика"}
-        objs = ContractAnalyticService().calc_contract_list_data()
-        context["objs"] = objs
+        context["project_status_choices"] = choices.items()
+        context["project_status"] = status
+        context["objs"] = ContractAnalyticService.calc_contract_list_data(
+            project_active=None if status == "all" else status == "active"
+        )
         return context
 
 
@@ -549,10 +559,14 @@ class PaynmentContractorDeleteView(PaymentDeleteView):
     success_url = reverse_lazy("payments_contractor")
 
 
-class AnalyticContractorView(AnalyticView):
-    user_groups = ["Подрядчики"]
+class AnalyticContractorView(UserGroupTestMixin, TemplateView):
+    """Показывает сводку договоров по подрядчикам."""
 
-    def get_context_data(self, **kwargs):
+    user_groups = ["Подрядчики"]
+    template_name = "analytic.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Передаёт в шаблон сводку по контрагентам."""
         context = super().get_context_data(**kwargs)
         context["env"] = {"header": "Аналитика по подрядчикам"}
         objs = ContractAnalyticService().calc_partner_list_data()
