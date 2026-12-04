@@ -420,7 +420,7 @@ class ContractAnalyticService:
                     "total": False,
                 }
             )
-        recon.sort(key=lambda dictionary: dictionary["date"])
+        recon.sort(key=lambda row: (row["date"] is None, row["date"]))
         total_debet = act_sum
         total_kredit = pay_sum
         recon.append(

@@ -357,6 +357,33 @@ def test_document_permissions(
                 assert browser.get(url).status_code == status, url
 
 
+def test_contract_reconciliation_includes_undated_documents(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Проверяет порядок сверки и обороты при пустых датах акта и оплаты."""
+    contract, act, payment = control_documents[SALE]
+    later_date = date(2024, 1, 5)
+    Act.objects.filter(contract=contract).exclude(pk=act.pk).update(date=later_date)
+    Act.objects.filter(pk=act.pk).update(date=None)
+    Payment.objects.filter(pk=payment.pk).update(date=None)
+    browser.force_login(_user("Доходы"))
+
+    detail = browser.get(reverse("contract_view", args=[contract.pk]))
+
+    assert detail.status_code == 200
+    rows = detail.context["recon"]
+    assert [row["date"] for row in rows[:-2]] == [
+        DOCUMENT_DATE,
+        DOCUMENT_DATE,
+        later_date,
+        None,
+        None,
+    ]
+    assert {row["doc"] for row in rows[-4:-2]} == {"Акт № А-0", "Платеж № П-0"}
+    assert (rows[-2]["debet"], rows[-2]["kredit"]) == (200, 130)
+    assert detail.content.decode().count("<td>Без даты</td>") == 2
+
+
 def test_contract_and_summary_totals(
     browser: _Client,
     control_documents: dict[str, tuple[Contract, Act, Payment]],

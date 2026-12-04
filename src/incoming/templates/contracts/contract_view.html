@@ -188,7 +188,7 @@
             {% for rec in recon %}
 
             <tr {% if rec.total %} class="table-info" {% endif %}>
-                <td>{{ rec.date }}</td>
+                <td>{{ rec.date|default_if_none:"Без даты" }}</td>
                 <td>{{ rec.doc }}</td>
                 <td>{{ rec.debet|currency }}</td>
                 <td>{{ rec.kredit|currency }}</td>
