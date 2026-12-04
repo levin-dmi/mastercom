@@ -7,10 +7,11 @@
 
 <div class="card border-secondary p-0 mb-4 overflow-auto">
     <div class="card-header d-flex">
-        <h5 class="mb-0 me-2">{{ prj.name }}</h5>
-        {% if 'inc/' in request.path or request.path == '/incoming/' %}
+        {% if request.resolver_match.url_name == 'index' %}
+            <h5 class="mb-0 me-2"><a href="{% source_link request 'project_view' prj.pk %}">{{ prj.name }}</a></h5>
             <a href="{% source_link request 'contract_add_to_prj' prj.pk %}" role="button">+ договор</a>
         {% else %}
+            <h5 class="mb-0 me-2">{{ prj.name }}</h5>
             <a href="{% source_link request 'contract_contracor_add_to_part' prj.pk %}" role="button">+ договор</a>
         {% endif %}
         <div class="ms-auto">
@@ -40,7 +41,7 @@
             {% for  ctr_name, ctr in prj.contracts.items %}
             {% row_anchor ctr.pk as anchor %}
             <tr id="{{ anchor }}" style="scroll-margin-top: 5rem">
-                {% if 'inc/' in request.path or request.path == '/incoming/' %}
+                {% if request.resolver_match.url_name == 'index' %}
                 <td>
                     <a href="{% source_link request 'contract_view' ctr.pk anchor %}">{{ ctr.num_name|truncatechars:25 }}</a>
                     {% if ctr.own_organization_name %}

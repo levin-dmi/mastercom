@@ -150,6 +150,21 @@ def _user(*groups: str, password: str | None = None) -> User:
     return user
 
 
+def test_project_name_in_analytics_opens_project_detail(
+    browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
+) -> None:
+    """Проверяет переход по названию проекта из аналитики в его карточку."""
+    browser.force_login(_user("Доходы"))
+    project = cast(Project, control_documents[SALE][0].project)
+    page = browser.get(reverse("index")).content.decode()
+
+    link = _action_link(page, reverse("project_view", args=[project.pk]))
+    assert f'href="{link}">[P-01] Контрольный проект</a>' in page
+    detail = browser.get(link)
+    assert detail.status_code == 200
+    assert detail.context["project"] == project
+
+
 def test_project_analytics_shows_own_organization_below_contract_name(
     browser: _Client, control_documents: dict[str, tuple[Contract, Act, Payment]]
 ) -> None:

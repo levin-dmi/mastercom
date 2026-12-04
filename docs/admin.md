@@ -100,3 +100,6 @@ dc run --rm -T --no-deps -e DB_NAME=mastercom_recovered app python manage.py mig
 ```
 
 Для проверки через HTTPS на изолированном стенде задайте `services.app.environment.DB_NAME: mastercom_recovered` в дополнительном Compose-файле и запустите `app` и `web` предыдущего выпуска с этим файлом. Сверьте отчёты и доступ к приложению.
+
+# Контроль ошибок
+docker logs --since 10m --timestamps mastercom-prod-app-1
